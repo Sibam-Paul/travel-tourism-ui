@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
 
 interface DestinationImageProps {
@@ -16,14 +16,20 @@ export function DestinationImage({
   imageUrl,
   className = "h-56 w-full",
 }: DestinationImageProps) {
-  const [hasError, setHasError] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-
   const resolvedSrc = imageUrl?.trim()
     ? imageUrl.trim()
     : imageKey?.trim()
     ? `/images/destinations/${imageKey.trim()}.jpg`
     : "";
+
+  const [hasError, setHasError] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  // Reset image state whenever the URL or key changes (e.g., Admin live preview / edits)
+  useEffect(() => {
+    setHasError(false);
+    setLoaded(false);
+  }, [resolvedSrc]);
 
   if (!resolvedSrc || hasError) {
     return (
@@ -43,9 +49,11 @@ export function DestinationImage({
     <div className={`relative overflow-hidden bg-stone-200 ${className}`}>
       {!loaded && <div className="absolute inset-0 animate-pulse bg-stone-200" />}
       <img
+        key={resolvedSrc}
         src={resolvedSrc}
         alt={`${name}, ${state || "India"}`}
         loading="lazy"
+        referrerPolicy="no-referrer"
         onLoad={() => setLoaded(true)}
         onError={() => setHasError(true)}
         className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 ${

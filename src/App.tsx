@@ -5,6 +5,10 @@ import { api, subscribeSlowServer } from "@/lib/api";
 import { AuthProvider, getHomeRouteForRole, useAuth } from "@/context/AuthContext";
 import { Navbar } from "@/components/Navbar";
 import { AuthPage } from "@/features/auth/AuthPage";
+import { ExploreDestinationsPage } from "@/features/tourist/ExploreDestinationsPage";
+import { DestinationMarketplacePage } from "@/features/tourist/DestinationMarketplacePage";
+import { PackageDetailPage } from "@/features/tourist/PackageDetailPage";
+import { MyTravelPlansPage } from "@/features/tourist/MyTravelPlansPage";
 import type { UserRole } from "@/types";
 
 const queryClient = new QueryClient({
@@ -67,15 +71,28 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<AuthPage />} />
 
-            {/* Tourist Routes (Phase 4) */}
+            {/* Tourist Storefront Routes */}
             <Route
               path="/explore"
               element={
                 <RoleRoute allowedRole="TOURIST">
-                  <PlaceholderView
-                    title="Explore India Destinations"
-                    subtitle="Phase 3 Auth verified! Ready for Phase 4 Tourist Storefront."
-                  />
+                  <ExploreDestinationsPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/destinations/:slug"
+              element={
+                <RoleRoute allowedRole="TOURIST">
+                  <DestinationMarketplacePage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/packages/:id"
+              element={
+                <RoleRoute allowedRole="TOURIST">
+                  <PackageDetailPage />
                 </RoleRoute>
               }
             />
@@ -83,7 +100,7 @@ export default function App() {
               path="/my-plans"
               element={
                 <RoleRoute allowedRole="TOURIST">
-                  <PlaceholderView title="My Travel Plans" subtitle="Coming in Phase 4." />
+                  <MyTravelPlansPage />
                 </RoleRoute>
               }
             />
@@ -95,7 +112,7 @@ export default function App() {
                 <RoleRoute allowedRole="AGENCY">
                   <PlaceholderView
                     title="Agency Passenger Manifest"
-                    subtitle="Phase 3 Agency Auth verified! Ready for Phase 5."
+                    subtitle="Ready to build in Phase 5."
                   />
                 </RoleRoute>
               }
@@ -108,7 +125,7 @@ export default function App() {
                 <RoleRoute allowedRole="ADMIN">
                   <PlaceholderView
                     title="Platform Admin Overview"
-                    subtitle="Phase 3 Admin Auth verified! Ready for Phase 5."
+                    subtitle="Ready to build in Phase 5."
                   />
                 </RoleRoute>
               }
@@ -117,7 +134,7 @@ export default function App() {
               path="/admin/destinations"
               element={
                 <RoleRoute allowedRole="ADMIN">
-                  <PlaceholderView title="Manage Destinations" subtitle="Coming in Phase 5." />
+                  <PlaceholderView title="Manage Destinations" subtitle="Ready to build in Phase 5." />
                 </RoleRoute>
               }
             />
@@ -125,7 +142,10 @@ export default function App() {
               path="/admin/packages"
               element={
                 <RoleRoute allowedRole="ADMIN">
-                  <PlaceholderView title="Manage Agencies & Packages" subtitle="Coming in Phase 5." />
+                  <PlaceholderView
+                    title="Manage Agencies & Packages"
+                    subtitle="Ready to build in Phase 5."
+                  />
                 </RoleRoute>
               }
             />

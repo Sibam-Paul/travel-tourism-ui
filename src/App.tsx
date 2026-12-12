@@ -12,6 +12,7 @@ import { PackageDetailPage } from "@/features/tourist/PackageDetailPage";
 import { MyTravelPlansPage } from "@/features/tourist/MyTravelPlansPage";
 import { AgencyDashboardPage } from "@/features/agency/AgencyDashboardPage";
 import { AdminOverviewPage } from "@/features/admin/AdminOverviewPage";
+import { AdminUsersPage } from "@/features/admin/AdminUsersPage";
 import { AdminDestinationsPage } from "@/features/admin/AdminDestinationsPage";
 import { AdminPackagesPage } from "@/features/admin/AdminPackagesPage";
 import type { UserRole } from "@/types";
@@ -19,8 +20,10 @@ import type { UserRole } from "@/types";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 30_000,
+      staleTime: 60_000,
       retry: 1,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
     },
   },
 });
@@ -118,6 +121,14 @@ export default function App() {
                 element={
                   <RoleRoute allowedRole="ADMIN">
                     <AdminOverviewPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/admin/users"
+                element={
+                  <RoleRoute allowedRole="ADMIN">
+                    <AdminUsersPage />
                   </RoleRoute>
                 }
               />

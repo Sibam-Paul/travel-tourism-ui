@@ -4,11 +4,11 @@ export interface AgencySummary {
   id: number;
   name: string;
   slug: string;
-  rating?: string;
+  rating?: string | null;
   contact_email: string;
   phone: string;
-  years_operating?: number;
-  destination_name?: string;
+  years_operating?: number | null;
+  destination_name?: string | null;
 }
 
 export interface User {
@@ -17,6 +17,7 @@ export interface User {
   full_name: string;
   phone: string;
   role: UserRole;
+  is_active?: boolean;
   agency: AgencySummary | null;
 }
 
@@ -106,3 +107,51 @@ export interface DemoAgencyItem {
   destination_name: string;
   destination_slug: string;
 }
+
+export interface AdminUserAgencyInfo {
+  id: number;
+  name: string;
+  destination_name: string;
+  is_active: boolean;
+  rating: string;
+  packages_count: number;
+  active_bookings: number;
+  total_travelers: number;
+}
+
+export interface AdminUserRecord {
+  id: number;
+  email: string;
+  full_name: string;
+  phone: string;
+  role: UserRole;
+  is_active: boolean;
+  is_online: boolean;
+  last_login: string | null;
+  last_seen_at: string | null;
+  revoked_at: string | null;
+  date_joined: string | null;
+  bookings_count: number;
+  agency: AdminUserAgencyInfo | null;
+}
+
+export interface AdminUsersSummary {
+  total_users: number;
+  online_now: number;
+  online_agencies: number;
+  online_tourists: number;
+  online_admins: number;
+  active_accounts: number;
+  revoked_accounts: number;
+  total_agencies: number;
+  active_agencies: number;
+  total_tourists: number;
+  total_admins: number;
+}
+
+export interface AdminUsersResponse {
+  summary: AdminUsersSummary;
+  users: AdminUserRecord[];
+}
+
+export type RevokeMode = "FORCE_LOGOUT" | "SUSPEND" | "RESTORE";

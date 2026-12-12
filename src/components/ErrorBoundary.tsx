@@ -22,16 +22,16 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#FAF9F6] p-6">
-          <div className="max-w-md rounded-3xl border border-stone-200 bg-white p-8 text-center shadow-sm">
-            <h1 className="text-xl font-bold text-slate-900">Something went wrong</h1>
-            <p className="mt-2 text-sm text-slate-600">
+        <div className="flex min-h-dvh items-center justify-center bg-canvas p-4 text-ink sm:p-6">
+          <div className="w-full max-w-md rounded-xl border border-line bg-card p-6 text-center sm:p-8">
+            <h1 className="text-xl font-semibold text-ink">Something went wrong</h1>
+            <p className="mt-2 text-sm text-ink-secondary">
               An unexpected error occurred while rendering this page.
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-5 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#D95D39]"
+              className="mt-5 inline-flex min-h-10 items-center justify-center rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-accent-ink transition-colors duration-150 hover:bg-accent-hover"
             >
               Reload Application
             </button>

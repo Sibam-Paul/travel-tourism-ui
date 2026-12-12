@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { MapPin } from "lucide-react";
 
 interface DestinationImageProps {
@@ -7,6 +7,7 @@ interface DestinationImageProps {
   imageKey?: string;
   imageUrl?: string;
   className?: string;
+  priority?: boolean;
 }
 
 export function DestinationImage({
@@ -15,6 +16,7 @@ export function DestinationImage({
   imageKey,
   imageUrl,
   className = "h-56 w-full",
+  priority = false,
 }: DestinationImageProps) {
   const resolvedSrc = imageUrl?.trim()
     ? imageUrl.trim()
@@ -22,41 +24,43 @@ export function DestinationImage({
     ? `/images/destinations/${imageKey.trim()}.jpg`
     : "";
 
-  const [hasError, setHasError] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const [imgState, setImgState] = useState<{ src: string; loaded: boolean; error: boolean }>({
+    src: resolvedSrc,
+    loaded: false,
+    error: false,
+  });
 
-  // Reset image state whenever the URL or key changes (e.g., Admin live preview / edits)
-  useEffect(() => {
-    setHasError(false);
-    setLoaded(false);
-  }, [resolvedSrc]);
+  const isCurrent = imgState.src === resolvedSrc;
+  const loaded = isCurrent && imgState.loaded;
+  const hasError = isCurrent && imgState.error;
 
   if (!resolvedSrc || hasError) {
     return (
       <div
-        className={`relative flex flex-col justify-end bg-gradient-to-br from-slate-800 via-slate-700 to-amber-900 p-5 text-white ${className}`}
+        className={`relative flex flex-col justify-end bg-[#1C1A17] p-5 text-[#F4F1EA] ${className}`}
       >
-        <div className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-amber-200/90">
-          <MapPin className="h-3.5 w-3.5" />
+        <div className="flex items-center gap-1.5 text-xs font-medium text-amber-200">
+          <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{state || "India"}</span>
         </div>
-        <p className="mt-1 text-xl font-bold tracking-tight">{name}</p>
+        <p className="mt-1 text-lg font-semibold tracking-tight">{name}</p>
       </div>
     );
   }
 
   return (
-    <div className={`relative overflow-hidden bg-stone-200 ${className}`}>
-      {!loaded && <div className="absolute inset-0 animate-pulse bg-stone-200" />}
+    <div className={`relative overflow-hidden bg-subtle ${className}`}>
+      {!loaded && <div className="absolute inset-0 bg-subtle" />}
       <img
         key={resolvedSrc}
         src={resolvedSrc}
         alt={`${name}, ${state || "India"}`}
-        loading="lazy"
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : "auto"}
         referrerPolicy="no-referrer"
-        onLoad={() => setLoaded(true)}
-        onError={() => setHasError(true)}
-        className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 ${
+        onLoad={() => setImgState({ src: resolvedSrc, loaded: true, error: false })}
+        onError={() => setImgState({ src: resolvedSrc, loaded: false, error: true })}
+        className={`h-full w-full object-cover transition-opacity duration-150 ${
           loaded ? "opacity-100" : "opacity-0"
         }`}
       />

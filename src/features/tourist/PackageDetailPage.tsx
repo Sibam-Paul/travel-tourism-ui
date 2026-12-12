@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -66,7 +66,6 @@ function getNextDateForMonth(monthName: string): string {
   if (targetMonthIdx < today.getMonth()) {
     year += 1;
   } else if (targetMonthIdx === today.getMonth()) {
-    // Pick a date a few days from today if still within the same month
     if (today.getDate() <= 25) {
       day = Math.min(today.getDate() + 4, 28);
     } else {
@@ -95,8 +94,10 @@ export function PackageDetailPage() {
   const queryClient = useQueryClient();
 
   const [numTravelers, setNumTravelers] = useState(1);
-  const [selectedFood, setSelectedFood] = useState<FoodChoice>("VEG");
-  const [startDate, setStartDate] = useState("");
+  const [foodOverride, setFoodOverride] = useState<{ pkgId: number; value: FoodChoice } | null>(
+    null
+  );
+  const [dateOverride, setDateOverride] = useState<{ pkgId: number; value: string } | null>(null);
   const [specialRequests, setSpecialRequests] = useState("");
   const [idempotencyKey] = useState(() => createUuid());
   const [submitError, setSubmitError] = useState("");
@@ -106,6 +107,7 @@ export function PackageDetailPage() {
     isLoading,
     isError,
     error,
+    refetch,
   } = useQuery({
     queryKey: ["package", id],
     enabled: Boolean(id),
@@ -115,23 +117,21 @@ export function PackageDetailPage() {
     },
   });
 
-  // Initialize sensible default food choice & future start date once package loads
-  useEffect(() => {
-    if (!pkg) return;
+  const selectedFood: FoodChoice = useMemo(() => {
+    if (!pkg) return "VEG";
+    if (foodOverride && foodOverride.pkgId === pkg.id) return foodOverride.value;
+    return pkg.food_options === "NON_VEG" ? "NON_VEG" : "VEG";
+  }, [pkg, foodOverride]);
 
-    if (pkg.food_options === "NON_VEG") {
-      setSelectedFood("NON_VEG");
-    } else {
-      setSelectedFood("VEG");
-    }
-
+  const startDate: string = useMemo(() => {
+    if (!pkg) return "";
+    if (dateOverride && dateOverride.pkgId === pkg.id) return dateOverride.value;
     const chosenMonth =
       preferredMonth && pkg.available_months.includes(preferredMonth)
         ? preferredMonth
         : pkg.available_months[0] || "December";
-
-    setStartDate(getNextDateForMonth(chosenMonth));
-  }, [pkg, preferredMonth]);
+    return getNextDateForMonth(chosenMonth);
+  }, [pkg, dateOverride, preferredMonth]);
 
   const breakdown = useMemo(() => {
     if (!pkg) return null;
@@ -184,10 +184,10 @@ export function PackageDetailPage() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div className="h-64 animate-pulse rounded-3xl bg-stone-200" />
+        <div className="h-64 animate-pulse rounded-xl border border-line bg-card" />
         <div className="grid gap-6 lg:grid-cols-12">
-          <div className="h-96 animate-pulse rounded-2xl bg-stone-200 lg:col-span-8" />
-          <div className="h-96 animate-pulse rounded-2xl bg-stone-200 lg:col-span-4" />
+          <div className="h-96 animate-pulse rounded-xl border border-line bg-card lg:col-span-8" />
+          <div className="h-96 animate-pulse rounded-xl border border-line bg-card lg:col-span-4" />
         </div>
       </div>
     );
@@ -195,16 +195,28 @@ export function PackageDetailPage() {
 
   if (isError || !pkg) {
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center">
-        <p className="text-sm font-medium text-red-700">
+      <div
+        role="alert"
+        className="rounded-xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-700/60 dark:bg-[#2B1A19]"
+      >
+        <p className="text-sm font-medium text-red-800 dark:text-red-300">
           {extractApiError(error, "Package not found.")}
         </p>
-        <Link
-          to="/explore"
-          className="mt-4 inline-block rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
-        >
-          Back to Explore
-        </Link>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-control bg-card px-4 py-2 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-subtle"
+          >
+            Retry
+          </button>
+          <Link
+            to="/explore"
+            className="inline-flex min-h-10 items-center justify-center rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition-colors duration-150 hover:bg-accent-hover"
+          >
+            Back to Destinations
+          </Link>
+        </div>
       </div>
     );
   }
@@ -215,76 +227,85 @@ export function PackageDetailPage() {
     <div className="space-y-6">
       <Link
         to={`/destinations/${pkg.destination_slug}`}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition hover:text-slate-900"
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg text-sm font-medium text-ink-secondary transition-colors duration-150 hover:text-ink"
       >
-        <ArrowLeft className="h-4 w-4" />
-        Back to {pkg.destination_name} agencies
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        <span>Back to {pkg.destination_name} agencies</span>
       </Link>
 
-      {/* Main 2-Column Layout */}
-      <div className="grid items-start gap-8 lg:grid-cols-12">
+      <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-8">
         {/* Left Column: Hero, Agency Info, Day-by-Day Itinerary */}
-        <div className="space-y-6 lg:col-span-7 xl:col-span-8">
-          <div className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-xs">
+        <div className="min-w-0 space-y-6 lg:col-span-7 xl:col-span-8">
+          <div className="overflow-hidden rounded-xl border border-line bg-card">
             <div className="relative">
               <DestinationImage
                 name={pkg.destination_name}
                 state={pkg.destination?.state}
                 imageKey={pkg.destination?.image_key}
                 imageUrl={pkg.destination?.image_url}
-                className="h-64 w-full sm:h-72"
+                priority
+                className="h-56 w-full sm:h-72"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
-              <div className="absolute bottom-5 left-6 right-6 text-white">
-                <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 backdrop-blur-xs">
-                    <MapPin className="h-3.5 w-3.5 text-amber-300" />
+              <div
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/15"
+                aria-hidden="true"
+              />
+              <div className="absolute bottom-4 left-4 right-4 text-white sm:bottom-5 sm:left-6 sm:right-6">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#F4F1EA]">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#141311]/90 px-3 py-1">
+                    <MapPin className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
                     {pkg.destination_name}
                     {pkg.destination?.state ? `, ${pkg.destination.state}` : ""}
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 backdrop-blur-xs">
-                    <Clock className="h-3.5 w-3.5" />
+                  <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#141311]/90 px-3 py-1 font-mono tabular-nums">
+                    <Clock className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
                     {pkg.days} Days / {pkg.nights} Nights
                   </span>
                 </div>
-                <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{pkg.title}</h1>
+                <h1 className="mt-2.5 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+                  {pkg.title}
+                </h1>
               </div>
             </div>
 
-            {/* Agency Contact & Inclusions Bar */}
-            <div className="grid gap-4 border-t border-stone-100 p-6 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Operated By
-                </p>
-                <div className="flex items-center gap-2">
-                  <Building2 className="h-4 w-4 text-[#D95D39]" />
-                  <span className="font-bold text-slate-900">{pkg.agency.name}</span>
+            <div className="grid gap-4 border-t border-line p-5 sm:grid-cols-2 sm:p-6">
+              <div className="min-w-0 space-y-1.5">
+                <p className="text-xs font-semibold text-ink-muted">Operated by</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Building2
+                    className="h-4 w-4 shrink-0 text-accent-link"
+                    aria-hidden="true"
+                  />
+                  <span className="font-semibold text-ink">{pkg.agency.name}</span>
                   {pkg.agency.rating && (
-                    <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-amber-700">
-                      <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+                    <span className="inline-flex items-center gap-0.5 font-mono text-xs font-semibold tabular-nums text-amber-800 dark:text-amber-300">
+                      <Star
+                        className="h-3.5 w-3.5 fill-amber-500 text-amber-600 dark:text-amber-300"
+                        aria-hidden="true"
+                      />
                       {pkg.agency.rating}
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-                  <span className="inline-flex items-center gap-1">
-                    <Mail className="h-3.5 w-3.5" />
-                    {pkg.agency.contact_email}
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
+                  <span className="inline-flex min-w-0 items-center gap-1 break-all">
+                    <Mail className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+                    <span className="font-mono">{pkg.agency.contact_email}</span>
                   </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Phone className="h-3.5 w-3.5" />
+                  <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
                     {pkg.agency.phone}
                   </span>
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Stays &amp; Dining
-                </p>
-                <p className="flex items-start gap-1.5 text-xs text-slate-700">
-                  <BedDouble className="mt-0.5 h-4 w-4 shrink-0 text-[#D95D39]" />
+              <div className="min-w-0 space-y-1.5">
+                <p className="text-xs font-semibold text-ink-muted">Stays &amp; dining</p>
+                <p className="flex items-start gap-1.5 text-xs text-ink-secondary">
+                  <BedDouble
+                    className="mt-0.5 h-4 w-4 shrink-0 text-accent-link"
+                    aria-hidden="true"
+                  />
                   <span>{pkg.inns_summary}</span>
                 </p>
                 <div className="pt-0.5">
@@ -295,12 +316,15 @@ export function PackageDetailPage() {
           </div>
 
           {/* Day-by-Day Itinerary Timeline */}
-          <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-xs">
-            <h2 className="text-xl font-bold text-slate-900">
-              Day-by-Day Tour Plan ({pkg.days} Days)
-            </h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Complete sightseeing schedule, overnight inns, and meal plan curated by{" "}
+          <div className="rounded-xl border border-line bg-card p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-ink sm:text-xl">Day-by-Day Itinerary</h2>
+              <span className="rounded-md border border-line bg-subtle px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-ink-secondary">
+                {pkg.days} Days
+              </span>
+            </div>
+            <p className="mt-1 text-sm text-ink-secondary">
+              Daily sightseeing schedule, overnight inns, and meal plan operated by{" "}
               {pkg.agency.name}.
             </p>
 
@@ -308,37 +332,51 @@ export function PackageDetailPage() {
               {(pkg.itinerary_days || []).map((dayItem, idx) => (
                 <div
                   key={dayItem.day}
-                  className="relative pl-10 before:absolute before:bottom-0 before:left-4 before:top-9 before:w-px before:bg-stone-200 last:before:hidden"
+                  className="relative pl-10 before:absolute before:bottom-0 before:left-4 before:top-9 before:w-px before:bg-line last:before:hidden"
                 >
-                  <span className="absolute left-0 top-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">
+                  <span className="absolute left-0 top-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-ink font-mono text-xs font-semibold tabular-nums text-canvas">
                     D{dayItem.day || idx + 1}
                   </span>
 
-                  <div className="rounded-2xl border border-stone-200 bg-[#FAF9F6] p-4">
-                    <h3 className="text-base font-bold text-slate-900">{dayItem.title}</h3>
+                  <div className="rounded-xl border border-line bg-subtle p-4">
+                    <h3 className="text-base font-semibold text-ink">{dayItem.title}</h3>
 
                     {dayItem.places_visited && dayItem.places_visited.length > 0 && (
                       <div className="mt-2.5 flex flex-wrap gap-1.5">
                         {dayItem.places_visited.map((place, pIdx) => (
                           <span
                             key={pIdx}
-                            className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-slate-700 ring-1 ring-stone-200"
+                            className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2.5 py-1 text-xs font-medium text-ink-secondary"
                           >
-                            <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                            <CheckCircle2
+                              className="h-3 w-3 shrink-0 text-emerald-700 dark:text-emerald-300"
+                              aria-hidden="true"
+                            />
                             {place}
                           </span>
                         ))}
                       </div>
                     )}
 
-                    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-stone-200/80 pt-3 text-xs text-slate-600">
+                    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-line pt-3 text-xs text-ink-secondary">
                       <span className="inline-flex items-center gap-1.5">
-                        <BedDouble className="h-3.5 w-3.5 text-[#D95D39]" />
-                        <strong>Stay:</strong> {dayItem.inn_name}
+                        <BedDouble
+                          className="h-3.5 w-3.5 shrink-0 text-accent-link"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <strong className="font-semibold text-ink">Stay:</strong>{" "}
+                          {dayItem.inn_name}
+                        </span>
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <Utensils className="h-3.5 w-3.5 text-emerald-600" />
-                        <strong>Meals:</strong> {dayItem.meals}
+                        <Utensils
+                          className="h-3.5 w-3.5 shrink-0 text-emerald-700 dark:text-emerald-300"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <strong className="font-semibold text-ink">Meals:</strong> {dayItem.meals}
+                        </span>
                       </span>
                     </div>
                   </div>
@@ -349,22 +387,23 @@ export function PackageDetailPage() {
         </div>
 
         {/* Right Column: Sticky Linear Price Calculator & Checkout */}
-        <aside className="lg:sticky lg:top-24 lg:col-span-5 xl:col-span-4">
+        <aside className="min-w-0 lg:sticky lg:top-24 lg:col-span-5 xl:col-span-4">
           <form
             onSubmit={handleConfirmBooking}
-            className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm"
+            className="rounded-xl border border-line bg-card p-5 sm:p-6"
           >
-            <div className="flex items-baseline justify-between border-b border-stone-100 pb-4">
+            <div className="flex items-baseline justify-between gap-2 border-b border-line pb-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Trip Price Calculator
-                </p>
-                <p className="mt-1 text-2xl font-bold text-slate-900">
+                <p className="text-xs font-semibold text-ink-muted">Trip price calculator</p>
+                <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-ink">
                   {formatINR(pkg.base_price_per_person)}
-                  <span className="text-xs font-normal text-slate-500"> / person</span>
+                  <span className="font-sans text-xs font-normal text-ink-secondary">
+                    {" "}
+                    / person
+                  </span>
                 </p>
               </div>
-              <span className="rounded-lg bg-stone-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+              <span className="shrink-0 rounded-md border border-line bg-subtle px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-ink">
                 {pkg.days}D / {pkg.nights}N
               </span>
             </div>
@@ -372,20 +411,24 @@ export function PackageDetailPage() {
             <div className="mt-5 space-y-5">
               {/* Start Date & Quick Month Picker */}
               <div>
-                <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600">
-                  <Calendar className="h-3.5 w-3.5 text-[#D95D39]" />
-                  Departure Date
+                <label
+                  htmlFor="booking-start-date"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-ink-secondary"
+                >
+                  <Calendar className="h-3.5 w-3.5 text-accent-link" aria-hidden="true" />
+                  <span>Departure Date</span>
                 </label>
                 <input
+                  id="booking-start-date"
                   type="date"
                   required
                   min={todayIso}
                   value={startDate}
                   onChange={(e) => {
-                    setStartDate(e.target.value);
+                    setDateOverride({ pkgId: pkg.id, value: e.target.value });
                     setSubmitError("");
                   }}
-                  className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                  className="mt-1.5 min-h-11 w-full rounded-lg border border-control bg-input px-3.5 py-2 font-mono text-sm tabular-nums text-ink transition-colors duration-150 focus:border-accent focus:outline-none"
                 />
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {pkg.available_months.map((m) => (
@@ -393,13 +436,13 @@ export function PackageDetailPage() {
                       key={m}
                       type="button"
                       onClick={() => {
-                        setStartDate(getNextDateForMonth(m));
+                        setDateOverride({ pkgId: pkg.id, value: getNextDateForMonth(m) });
                         setSubmitError("");
                       }}
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition ${
+                      className={`min-h-8 rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
                         chosenMonthName === m
-                          ? "bg-slate-900 text-white"
-                          : "bg-stone-100 text-slate-600 hover:bg-stone-200"
+                          ? "bg-ink text-canvas"
+                          : "border border-line bg-subtle text-ink-secondary hover:bg-well hover:text-ink"
                       }`}
                     >
                       {m}
@@ -407,8 +450,8 @@ export function PackageDetailPage() {
                   ))}
                 </div>
                 {startDate && !isMonthValid && (
-                  <p className="mt-1.5 text-xs text-red-600">
-                    {chosenMonthName} is not an active departure month. Click an available month
+                  <p className="mt-1.5 text-xs font-medium text-red-700 dark:text-red-300">
+                    {chosenMonthName} is not an active departure month. Choose an available month
                     above.
                   </p>
                 )}
@@ -416,50 +459,65 @@ export function PackageDetailPage() {
 
               {/* Travelers Stepper */}
               <div>
-                <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600">
-                  <Users className="h-3.5 w-3.5 text-[#D95D39]" />
-                  Number of Travelers (1–12)
-                </label>
-                <div className="mt-1.5 flex items-center justify-between rounded-xl border border-stone-300 bg-[#FAF9F6] px-3 py-2">
+                <p
+                  id="travelers-stepper-label"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-ink-secondary"
+                >
+                  <Users className="h-3.5 w-3.5 text-accent-link" aria-hidden="true" />
+                  <span>Travelers (1 to 12)</span>
+                </p>
+                <div
+                  role="group"
+                  aria-labelledby="travelers-stepper-label"
+                  className="mt-1.5 flex items-center justify-between rounded-lg border border-control bg-subtle px-2 py-1.5"
+                >
                   <button
                     type="button"
                     disabled={numTravelers <= 1}
                     onClick={() => setNumTravelers((n) => Math.max(1, n - 1))}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-slate-700 shadow-xs transition hover:bg-stone-100 disabled:opacity-40"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-card text-ink transition-colors duration-150 hover:bg-elevated disabled:opacity-40"
                     aria-label="Decrease travelers"
                   >
-                    <Minus className="h-4 w-4" />
+                    <Minus className="h-4 w-4" aria-hidden="true" />
                   </button>
-                  <span className="text-base font-bold text-slate-900">
+                  <span className="font-mono text-sm font-semibold tabular-nums text-ink">
                     {numTravelers} {numTravelers === 1 ? "Person" : "Persons"}
                   </span>
                   <button
                     type="button"
                     disabled={numTravelers >= 12}
                     onClick={() => setNumTravelers((n) => Math.min(12, n + 1))}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-slate-700 shadow-xs transition hover:bg-stone-100 disabled:opacity-40"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-card text-ink transition-colors duration-150 hover:bg-elevated disabled:opacity-40"
                     aria-label="Increase travelers"
                   >
-                    <Plus className="h-4 w-4" />
+                    <Plus className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
               {/* Meal Preference */}
               <div>
-                <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600">
-                  <Utensils className="h-3.5 w-3.5 text-[#D95D39]" />
-                  Meal Preference
-                </label>
-                <div className="mt-1.5 grid grid-cols-2 gap-2">
+                <p
+                  id="meal-preference-label"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-ink-secondary"
+                >
+                  <Utensils className="h-3.5 w-3.5 text-accent-link" aria-hidden="true" />
+                  <span>Meal Preference</span>
+                </p>
+                <div
+                  role="group"
+                  aria-labelledby="meal-preference-label"
+                  className="mt-1.5 grid grid-cols-2 gap-2"
+                >
                   <button
                     type="button"
                     disabled={pkg.food_options === "NON_VEG"}
-                    onClick={() => setSelectedFood("VEG")}
-                    className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                    aria-pressed={selectedFood === "VEG"}
+                    onClick={() => setFoodOverride({ pkgId: pkg.id, value: "VEG" })}
+                    className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors duration-150 disabled:opacity-40 ${
                       selectedFood === "VEG"
-                        ? "border-emerald-600 bg-emerald-50 text-emerald-800"
-                        : "border-stone-200 bg-white text-slate-600 hover:bg-stone-50"
+                        ? "border-emerald-600 bg-emerald-50 text-emerald-800 dark:border-emerald-500 dark:bg-[#182922] dark:text-emerald-300"
+                        : "border-control bg-card text-ink-secondary hover:bg-subtle hover:text-ink"
                     }`}
                   >
                     Pure Veg
@@ -467,17 +525,18 @@ export function PackageDetailPage() {
                   <button
                     type="button"
                     disabled={pkg.food_options === "VEG"}
-                    onClick={() => setSelectedFood("NON_VEG")}
-                    className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                    aria-pressed={selectedFood === "NON_VEG"}
+                    onClick={() => setFoodOverride({ pkgId: pkg.id, value: "NON_VEG" })}
+                    className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors duration-150 disabled:opacity-40 ${
                       selectedFood === "NON_VEG"
-                        ? "border-red-600 bg-red-50 text-red-800"
-                        : "border-stone-200 bg-white text-slate-600 hover:bg-stone-50"
+                        ? "border-red-600 bg-red-50 text-red-800 dark:border-red-500 dark:bg-[#2B1A19] dark:text-red-300"
+                        : "border-control bg-card text-ink-secondary hover:bg-subtle hover:text-ink"
                     }`}
                   >
-                    Non-Veg
+                    <span>Non-Veg</span>
                     {parseFloat(pkg.non_veg_surcharge_per_person) > 0 &&
                       pkg.food_options !== "VEG" && (
-                        <span className="block text-[10px] font-normal">
+                        <span className="block font-mono text-[11px] font-normal tabular-nums">
                           +{formatINR(pkg.non_veg_surcharge_per_person)}/person
                         </span>
                       )}
@@ -487,56 +546,74 @@ export function PackageDetailPage() {
 
               {/* Optional Special Requests */}
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                <label
+                  htmlFor="booking-special-requests"
+                  className="block text-xs font-semibold text-ink-secondary"
+                >
                   Special Requests (Optional)
                 </label>
                 <textarea
+                  id="booking-special-requests"
                   rows={2}
                   value={specialRequests}
                   onChange={(e) => setSpecialRequests(e.target.value)}
                   placeholder="Room preference, dietary notes, pickup info..."
-                  className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                  className="mt-1.5 w-full rounded-lg border border-control bg-input px-3 py-2 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 focus:border-accent focus:outline-none"
                 />
               </div>
 
               {/* Live Price Breakdown */}
               {breakdown && (
-                <div className="space-y-2 rounded-2xl bg-[#FAF9F6] p-4 text-sm ring-1 ring-stone-200">
-                  <div className="flex justify-between text-slate-600">
+                <div className="space-y-2 rounded-xl border border-line bg-subtle p-4 text-sm">
+                  <div className="flex justify-between gap-2 text-ink-secondary">
                     <span>
-                      Base ({formatINR(breakdown.basePerPerson)} × {numTravelers})
+                      Base (
+                      <span className="font-mono tabular-nums">
+                        {formatINR(breakdown.basePerPerson)} × {numTravelers}
+                      </span>
+                      )
                     </span>
-                    <span className="font-medium text-slate-900">
+                    <span className="font-mono font-medium tabular-nums text-ink">
                       {formatINR(breakdown.basePerPerson * numTravelers)}
                     </span>
                   </div>
 
                   {breakdown.foodSurchargePerPerson > 0 && (
-                    <div className="flex justify-between text-slate-600">
+                    <div className="flex justify-between gap-2 text-ink-secondary">
                       <span>
-                        Non-Veg Meals ({formatINR(breakdown.foodSurchargePerPerson)} ×{" "}
-                        {numTravelers})
+                        Non-Veg Meals (
+                        <span className="font-mono tabular-nums">
+                          {formatINR(breakdown.foodSurchargePerPerson)} × {numTravelers}
+                        </span>
+                        )
                       </span>
-                      <span className="font-medium text-slate-900">
+                      <span className="font-mono font-medium tabular-nums text-ink">
                         {formatINR(breakdown.foodSurchargePerPerson * numTravelers)}
                       </span>
                     </div>
                   )}
 
-                  <div className="flex justify-between text-slate-600">
+                  <div className="flex justify-between gap-2 text-ink-secondary">
                     <span>GST (5%)</span>
-                    <span className="font-medium text-slate-900">{formatINR(breakdown.gst)}</span>
+                    <span className="font-mono font-medium tabular-nums text-ink">
+                      {formatINR(breakdown.gst)}
+                    </span>
                   </div>
 
-                  <div className="flex justify-between border-t border-stone-200 pt-2.5 text-base font-bold text-slate-900">
+                  <div className="flex justify-between gap-2 border-t border-line pt-2.5 text-base font-semibold text-ink">
                     <span>Total Payable</span>
-                    <span className="text-[#D95D39]">{formatINR(breakdown.total)}</span>
+                    <span className="font-mono tabular-nums text-accent-link">
+                      {formatINR(breakdown.total)}
+                    </span>
                   </div>
                 </div>
               )}
 
               {submitError && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                <div
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800 dark:border-red-700/60 dark:bg-[#2B1A19] dark:text-red-300"
+                >
                   {submitError}
                 </div>
               )}
@@ -544,14 +621,17 @@ export function PackageDetailPage() {
               <button
                 type="submit"
                 disabled={bookMutation.isPending || !isMonthValid}
-                className="w-full rounded-xl bg-[#D95D39] px-4 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#c24e2c] disabled:opacity-60"
+                className="min-h-11 w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60"
               >
                 {bookMutation.isPending ? "Confirming your trip..." : "Confirm & Book Trip"}
               </button>
 
-              <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                Instant booking sync directly to {pkg.agency.name}
+              <p className="flex items-center justify-center gap-1.5 text-xs text-ink-muted">
+                <ShieldCheck
+                  className="h-3.5 w-3.5 shrink-0 text-emerald-700 dark:text-emerald-300"
+                  aria-hidden="true"
+                />
+                <span>Booking syncs directly to {pkg.agency.name}</span>
               </p>
             </div>
           </form>

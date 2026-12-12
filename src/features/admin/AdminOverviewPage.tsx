@@ -130,18 +130,11 @@ export function AdminOverviewPage() {
             <span>Users &amp; Access</span>
           </Link>
           <Link
-            to="/admin/destinations"
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-accent-ink transition-colors duration-150 hover:bg-accent-hover"
+            to="/admin/catalog"
+            className="col-span-2 inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition-colors duration-150 hover:bg-accent-hover sm:col-span-1"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Add Destination</span>
-          </Link>
-          <Link
-            to="/admin/packages"
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-ink px-3.5 py-2 text-xs font-semibold text-canvas transition-colors duration-150 hover:bg-accent hover:text-accent-ink"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Agency / Package</span>
+            <span>Catalog &amp; Publish</span>
           </Link>
         </div>
       </div>

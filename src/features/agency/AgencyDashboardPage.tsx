@@ -17,6 +17,7 @@ import {
 import { api, extractApiError } from "@/lib/api";
 import { formatDate, formatINR } from "@/lib/formatters";
 import { FoodBadge } from "@/components/FoodBadge";
+import { AgencyPlansSection } from "@/features/agency/AgencyPlansSection";
 import type { Booking, BookingStatus } from "@/types";
 
 const MONTHS = [
@@ -39,7 +40,7 @@ interface AgencyDashboardResponse {
   agency: {
     id: number;
     name: string;
-    destination_name: string;
+    destination_name: string | null;
     rating: string;
     contact_email: string;
     phone: string;
@@ -285,6 +286,9 @@ export function AgencyDashboardPage() {
           <p className="mt-1 text-xs text-ink-secondary">Inclusive of 5% GST</p>
         </div>
       </div>
+
+      {/* Agency Published Plans */}
+      <AgencyPlansSection />
 
       {/* Filters Bar */}
       <div className="grid gap-3 rounded-xl border border-line bg-card p-4 sm:grid-cols-12">
@@ -561,7 +565,10 @@ export function AgencyDashboardPage() {
                 <p className="font-mono text-xs font-semibold tabular-nums text-ink-muted">
                   {selectedBooking.booking_ref}
                 </p>
-                <h3 id="agency-drawer-title" className="mt-0.5 truncate text-xl font-semibold text-ink">
+                <h3
+                  id="agency-drawer-title"
+                  className="mt-0.5 truncate text-xl font-semibold text-ink"
+                >
                   {selectedBooking.tourist_name}
                 </h3>
               </div>

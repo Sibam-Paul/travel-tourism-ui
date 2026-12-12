@@ -53,9 +53,8 @@ export function Navbar() {
       ? [{ to: "/agency/dashboard", label: "Passenger Manifest" }]
       : [
           { to: "/admin/dashboard", label: "Overview" },
+          { to: "/admin/catalog", label: "Catalog" },
           { to: "/admin/users", label: "Users & Access" },
-          { to: "/admin/destinations", label: "Destinations" },
-          { to: "/admin/packages", label: "Agencies & Packages" },
         ];
 
   const desktopLinkClass = ({ isActive }: { isActive: boolean }) =>

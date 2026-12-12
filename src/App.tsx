@@ -41,14 +41,9 @@ const AdminUsersPage = lazy(() =>
     default: m.AdminUsersPage,
   }))
 );
-const AdminDestinationsPage = lazy(() =>
-  import("@/features/admin/AdminDestinationsPage").then((m) => ({
-    default: m.AdminDestinationsPage,
-  }))
-);
-const AdminPackagesPage = lazy(() =>
-  import("@/features/admin/AdminPackagesPage").then((m) => ({
-    default: m.AdminPackagesPage,
+const AdminCatalogPage = lazy(() =>
+  import("@/features/admin/AdminCatalogPage").then((m) => ({
+    default: m.AdminCatalogPage,
   }))
 );
 
@@ -187,6 +182,14 @@ export default function App() {
                   }
                 />
                 <Route
+                  path="/admin/catalog"
+                  element={
+                    <RoleRoute allowedRole="ADMIN">
+                      <AdminCatalogPage />
+                    </RoleRoute>
+                  }
+                />
+                <Route
                   path="/admin/users"
                   element={
                     <RoleRoute allowedRole="ADMIN">
@@ -196,19 +199,11 @@ export default function App() {
                 />
                 <Route
                   path="/admin/destinations"
-                  element={
-                    <RoleRoute allowedRole="ADMIN">
-                      <AdminDestinationsPage />
-                    </RoleRoute>
-                  }
+                  element={<Navigate to="/admin/catalog" replace />}
                 />
                 <Route
                   path="/admin/packages"
-                  element={
-                    <RoleRoute allowedRole="ADMIN">
-                      <AdminPackagesPage />
-                    </RoleRoute>
-                  }
+                  element={<Navigate to="/admin/catalog" replace />}
                 />
 
                 <Route path="*" element={<Navigate to="/login" replace />} />

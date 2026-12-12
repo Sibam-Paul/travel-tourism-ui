@@ -19,6 +19,7 @@ import {
   Utensils,
 } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
+import { resolveDestinationImage } from "@/lib/destinationImages";
 import { formatINR } from "@/lib/formatters";
 import { computeLinearPrice } from "@/lib/pricing";
 import { DestinationImage } from "@/components/DestinationImage";
@@ -222,6 +223,11 @@ export function PackageDetailPage() {
   }
 
   const todayIso = new Date().toISOString().slice(0, 10);
+  const coverPhoto = resolveDestinationImage({
+    image_url: pkg.effective_image_url || pkg.image_url || pkg.destination?.image_url,
+    image_key: pkg.destination?.image_key || pkg.destination_image_key,
+    slug: pkg.destination?.slug || pkg.destination_slug,
+  });
 
   return (
     <div className="space-y-6">
@@ -240,9 +246,9 @@ export function PackageDetailPage() {
             <div className="relative">
               <DestinationImage
                 name={pkg.destination_name}
-                state={pkg.destination?.state}
-                imageKey={pkg.destination?.image_key}
-                imageUrl={pkg.destination?.image_url}
+                state={pkg.destination?.state || pkg.destination_state}
+                imageKey={pkg.destination?.image_key || pkg.destination_image_key}
+                imageUrl={coverPhoto}
                 priority
                 className="h-56 w-full sm:h-72"
               />

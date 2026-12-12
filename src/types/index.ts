@@ -9,6 +9,8 @@ export interface AgencySummary {
   phone: string;
   years_operating?: number | null;
   destination_name?: string | null;
+  is_active?: boolean;
+  packages_count?: number;
 }
 
 export interface User {
@@ -33,6 +35,7 @@ export interface Destination {
   image_url: string;
   is_active: boolean;
   agency_count: number;
+  package_count?: number;
   min_price: string | null;
 }
 
@@ -60,8 +63,13 @@ export interface TourPackage {
   inns_summary: string;
   highlights: string[];
   agency: AgencySummary;
+  destination_id?: number | null;
   destination_name: string;
   destination_slug: string;
+  destination_state?: string;
+  destination_image_key?: string;
+  image_url?: string;
+  effective_image_url?: string;
   is_active: boolean;
   itinerary_days?: ItineraryDay[];
   destination?: Destination;
@@ -98,14 +106,6 @@ export interface Booking {
   itinerary_days?: ItineraryDay[];
   status: BookingStatus;
   created_at: string;
-}
-
-export interface DemoAgencyItem {
-  id: number;
-  name: string;
-  email: string;
-  destination_name: string;
-  destination_slug: string;
 }
 
 export interface AdminUserAgencyInfo {
@@ -155,3 +155,20 @@ export interface AdminUsersResponse {
 }
 
 export type RevokeMode = "FORCE_LOGOUT" | "SUSPEND" | "RESTORE";
+
+export interface AdminCatalogSummaryResponse {
+  destinations: Destination[];
+  agencies: AgencySummary[];
+  packages: TourPackage[];
+}
+
+export interface CatalogPublishResponse {
+  detail: string;
+  destination: Destination;
+  agency: AgencySummary;
+  package: TourPackage;
+  generated_credentials: {
+    email: string;
+    temporary_password: string;
+  } | null;
+}

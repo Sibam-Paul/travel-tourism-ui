@@ -1,195 +1,221 @@
-import { useMemo, useState } from "react";
+// src/features/tourist/ExploreDestinationsPage.tsx
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, Calendar, MapPin, Search } from "lucide-react";
+import { ArrowRight, Compass, Search } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
+import { resolveDestinationImage } from "@/lib/destinationImages";
 import { formatINR } from "@/lib/formatters";
-import { DestinationImage } from "@/components/DestinationImage";
 import type { Destination } from "@/types";
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
 
 export function ExploreDestinationsPage() {
   const [search, setSearch] = useState("");
+  const [food, setFood] = useState("");
+  const [month, setMonth] = useState("");
 
   const {
     data: destinations = [],
     isLoading,
     isError,
     error,
-    refetch,
   } = useQuery({
-    queryKey: ["destinations"],
+    queryKey: ["destinations", search, food, month],
     queryFn: async () => {
-      const res = await api.get<Destination[]>("/destinations/");
+      const params: Record<string, string> = {};
+      if (search.trim()) params.search = search.trim();
+      if (food) params.food = food;
+      if (month) params.month = month;
+      const res = await api.get<Destination[]>("/destinations/", { params });
       return res.data;
     },
   });
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return destinations;
-    return destinations.filter(
-      (d) =>
-        d.name.toLowerCase().includes(q) ||
-        d.state.toLowerCase().includes(q) ||
-        d.tagline.toLowerCase().includes(q)
-    );
-  }, [destinations, search]);
+  const hasFilters = Boolean(search.trim() || food || month);
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div className="min-w-0">
+    <div className="space-y-6">
+      {/* Header & Destination Filter Bar */}
+      <div className="space-y-4">
+        <div>
           <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-            Indian Destinations
+            Explore Destinations
           </h1>
-          <p className="mt-1.5 text-sm text-ink-secondary">
-            Select a destination to compare regional agencies, multi-day itineraries, stays, and
-            per-person INR rates.
+          <p className="mt-1 text-sm text-ink-secondary">
+            Pick a destination to compare verified travel agencies, seasonal timelines, stays, and
+            per-person INR plans.
           </p>
         </div>
 
-        <div className="relative w-full md:w-80">
-          <label htmlFor="destination-search" className="sr-only">
-            Search destinations
-          </label>
-          <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
-            aria-hidden="true"
-          />
-          <input
-            id="destination-search"
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search Kashmir, Goa, Kerala..."
-            className="min-h-11 w-full rounded-lg border border-control bg-input py-2 pl-10 pr-3.5 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 focus:border-accent focus:outline-none sm:min-h-10"
-          />
+        <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-line bg-card p-3 sm:grid-cols-12">
+          <div className="relative sm:col-span-6">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search destination or state (e.g., Kashmir, Goa, Nagaland)..."
+              className="min-h-10 w-full rounded-lg border border-control bg-input py-2 pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 focus:border-accent focus:outline-none"
+            />
+          </div>
+
+          <select
+            value={food}
+            onChange={(e) => setFood(e.target.value)}
+            aria-label="Filter destinations by meal preference"
+            className="min-h-10 rounded-lg border border-control bg-input px-3 py-2 text-sm text-ink transition-colors duration-150 focus:border-accent focus:outline-none sm:col-span-3"
+          >
+            <option value="">All Meal Types</option>
+            <option value="VEG">Pure Veg Friendly</option>
+            <option value="NON_VEG">Non-Veg Available</option>
+          </select>
+
+          <select
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+            aria-label="Filter destinations by departure month"
+            className="min-h-10 rounded-lg border border-control bg-input px-3 py-2 text-sm text-ink transition-colors duration-150 focus:border-accent focus:outline-none sm:col-span-3"
+          >
+            <option value="">Any Departure Month</option>
+            {MONTHS.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
-
-      {isLoading && (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, idx) => (
-            <div key={idx} className="overflow-hidden rounded-xl border border-line bg-card">
-              <div className="aspect-[16/10] w-full animate-pulse bg-subtle" />
-              <div className="space-y-3 p-4 sm:p-5">
-                <div className="h-5 w-2/3 animate-pulse rounded bg-subtle" />
-                <div className="h-4 w-full animate-pulse rounded bg-subtle" />
-                <div className="h-8 w-1/2 animate-pulse rounded bg-subtle" />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
 
       {isError && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-6 text-center dark:border-red-700/60 dark:bg-[#2B1A19]"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-700/60 dark:bg-[#2B1A19] dark:text-red-300"
         >
-          <p className="text-sm font-medium text-red-800 dark:text-red-300">
-            {extractApiError(error, "Could not load destinations.")}
-          </p>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition-colors duration-150 hover:bg-accent-hover"
-          >
-            Retry
-          </button>
+          {extractApiError(error, "Could not load destinations.")}
         </div>
       )}
 
-      {!isLoading && !isError && filtered.length === 0 && (
-        <div className="rounded-xl border border-line bg-card p-8 text-center sm:p-12">
-          <p className="text-base font-semibold text-ink">
-            {search.trim()
-              ? `No destinations match "${search.trim()}".`
-              : "No active destinations are available yet."}
+      {isLoading ? (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="h-72 animate-pulse rounded-xl bg-subtle" />
+          ))}
+        </div>
+      ) : destinations.length === 0 ? (
+        <div className="rounded-xl border border-line bg-card p-12 text-center">
+          <Compass className="mx-auto h-8 w-8 text-ink-muted" aria-hidden="true" />
+          <h2 className="mt-3 text-base font-semibold text-ink">No matching destinations</h2>
+          <p className="mt-1 text-sm text-ink-secondary">
+            Try another month, meal preference, or search term.
           </p>
-          {search.trim() && (
+          {hasFilters && (
             <button
               type="button"
-              onClick={() => setSearch("")}
-              className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg border border-control bg-card px-4 py-2 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-subtle"
+              onClick={() => {
+                setSearch("");
+                setFood("");
+                setMonth("");
+              }}
+              className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg border border-control bg-card px-4 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-subtle"
             >
-              Clear Search
+              Clear Filters
             </button>
           )}
         </div>
-      )}
+      ) : (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-base font-semibold text-ink">
+              Destinations (<span className="font-mono tabular-nums">{destinations.length}</span>)
+            </h2>
+            <span className="text-xs text-ink-muted">
+              Select a destination to compare agencies &amp; seasonal plans
+            </span>
+          </div>
 
-      {!isLoading && !isError && filtered.length > 0 && (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((dest, idx) => (
-            <Link
-              key={dest.id}
-              to={`/destinations/${dest.slug}`}
-              className="group flex flex-col overflow-hidden rounded-xl border border-line bg-card transition-colors duration-150 hover:border-control"
-            >
-              <div className="relative">
-                <DestinationImage
-                  name={dest.name}
-                  state={dest.state}
-                  imageKey={dest.image_key}
-                  imageUrl={dest.image_url}
-                  priority={idx === 0}
-                  className="aspect-[16/10] w-full"
-                />
-                <div
-                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/15"
-                  aria-hidden="true"
-                />
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {destinations.map((dest) => {
+              const photoUrl = resolveDestinationImage(dest);
+              const planCount = dest.package_count ?? dest.agency_count;
+              const destQuery = new URLSearchParams();
+              if (month) destQuery.set("month", month);
+              if (food) destQuery.set("food", food);
+              const destHref = destQuery.toString()
+                ? `/destinations/${dest.slug}?${destQuery.toString()}`
+                : `/destinations/${dest.slug}`;
 
-                <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#141311]/90 px-2.5 py-1 text-xs font-medium text-[#F4F1EA]">
-                  <MapPin className="h-3 w-3 shrink-0 text-amber-300" aria-hidden="true" />
-                  <span>{dest.state}</span>
-                </span>
-
-                <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-line bg-card px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-ink">
-                  <Building2
-                    className="h-3 w-3 shrink-0 text-accent-link"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {dest.agency_count} {dest.agency_count === 1 ? "Agency" : "Agencies"}
-                  </span>
-                </span>
-
-                <div className="absolute bottom-3.5 left-4 right-4 text-white">
-                  <h2 className="text-lg font-semibold tracking-tight sm:text-xl">{dest.name}</h2>
-                  <p className="mt-0.5 line-clamp-1 text-xs text-stone-200">{dest.tagline}</p>
-                </div>
-              </div>
-
-              <div className="flex flex-1 flex-col justify-between p-4">
-                <div className="flex items-center gap-1.5 text-xs text-ink-secondary">
-                  <Calendar className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
-                  <span>Best time: {dest.best_season}</span>
-                </div>
-
-                <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-3.5">
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-ink-muted">Starting from</p>
-                    <p className="font-mono text-lg font-semibold tabular-nums text-ink">
-                      {dest.min_price ? formatINR(dest.min_price) : "Packages Soon"}
-                      {dest.min_price && (
-                        <span className="font-sans text-xs font-normal text-ink-secondary">
-                          {" "}
-                          / person
-                        </span>
-                      )}
-                    </p>
+              return (
+                <Link
+                  key={dest.id}
+                  to={destHref}
+                  className="group flex flex-col overflow-hidden rounded-xl border border-line bg-card transition-colors duration-150 hover:border-control"
+                >
+                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-subtle">
+                    <img
+                      src={photoUrl}
+                      alt={`${dest.name}, ${dest.state}`}
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      loading="lazy"
+                    />
+                    <span className="absolute left-3 top-3 rounded-lg bg-black/75 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-xs">
+                      {dest.state}
+                    </span>
                   </div>
 
-                  <span className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-ink px-3.5 py-2 text-xs font-semibold text-canvas transition-colors duration-150 group-hover:bg-accent group-hover:text-accent-ink">
-                    Compare Agencies
-                  </span>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+                  <div className="flex flex-1 flex-col justify-between p-4">
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="text-base font-semibold text-ink">{dest.name}</h3>
+                        <ArrowRight
+                          className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent-link"
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
+                        {dest.tagline || dest.description}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 flex items-end justify-between border-t border-line pt-3">
+                      <div className="space-y-0.5 text-xs text-ink-muted">
+                        <p className="font-mono tabular-nums text-ink-secondary">
+                          {dest.agency_count}{" "}
+                          {dest.agency_count === 1 ? "agency" : "agencies"} · {planCount}{" "}
+                          {planCount === 1 ? "plan" : "plans"}
+                        </p>
+                        <p className="text-[11px]">Best: {dest.best_season}</p>
+                      </div>
+
+                      <div className="text-right">
+                        <p className="text-[11px] text-ink-muted">Starting from</p>
+                        <p className="font-mono text-sm font-semibold tabular-nums text-accent-link">
+                          {formatINR(dest.min_price)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
       )}
     </div>
   );

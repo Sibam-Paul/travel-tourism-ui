@@ -37,13 +37,13 @@ export function DestinationImage({
   if (!resolvedSrc || hasError) {
     return (
       <div
-        className={`relative flex flex-col justify-end bg-[#1C1A17] p-5 text-[#F4F1EA] ${className}`}
+        className={`relative flex flex-col justify-end bg-[#181613] p-6 text-[#EFE9DE] ${className}`}
       >
-        <div className="flex items-center gap-1.5 text-xs font-medium text-amber-200">
-          <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <div className="flex items-center gap-1.5 text-xs font-medium text-[#E8C89E]">
+          <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
           <span>{state || "India"}</span>
         </div>
-        <p className="mt-1 text-lg font-semibold tracking-tight">{name}</p>
+        <p className="mt-1 font-display text-2xl font-normal tracking-tight">{name}</p>
       </div>
     );
   }
@@ -60,7 +60,7 @@ export function DestinationImage({
         referrerPolicy="no-referrer"
         onLoad={() => setImgState({ src: resolvedSrc, loaded: true, error: false })}
         onError={() => setImgState({ src: resolvedSrc, loaded: false, error: true })}
-        className={`h-full w-full object-cover transition-opacity duration-150 ${
+        className={`h-full w-full object-cover transition-opacity duration-200 ${
           loaded ? "opacity-100" : "opacity-0"
         }`}
       />

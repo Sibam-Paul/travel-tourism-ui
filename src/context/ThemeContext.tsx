@@ -42,7 +42,7 @@ function applyThemeToDocument(resolved: ResolvedTheme) {
   root.style.colorScheme = resolved;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute("content", resolved === "dark" ? "#11100E" : "#FAF8F5");
+    meta.setAttribute("content", resolved === "dark" ? "#141311" : "#F7F4EE");
   }
 }
 

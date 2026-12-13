@@ -28,11 +28,11 @@ export function ThemeToggle({
       <button
         type="button"
         onClick={cycleTheme}
-        title={`Theme: ${activeOption.label} (click to switch)`}
-        aria-label={`Current theme ${activeOption.label}. Switch theme`}
-        className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border border-control bg-card text-ink transition-colors duration-150 hover:bg-subtle ${className}`}
+        title={`Theme: ${activeOption.label}`}
+        aria-label={`Theme ${activeOption.label}. Switch theme`}
+        className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-card text-ink-secondary transition-colors duration-150 hover:border-control hover:bg-subtle hover:text-ink ${className}`}
       >
-        <ActiveIcon className="h-4 w-4" aria-hidden="true" />
+        <ActiveIcon className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
       </button>
     );
   }
@@ -54,13 +54,13 @@ export function ThemeToggle({
             aria-label={showLabels ? undefined : `${label} theme`}
             title={`${label} theme`}
             onClick={() => setTheme(value)}
-            className={`inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors duration-150 ${
+            className={`inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
               isActive
-                ? "bg-elevated text-ink shadow-xs ring-1 ring-line"
+                ? "bg-elevated text-ink ring-1 ring-line"
                 : "text-ink-secondary hover:text-ink"
             }`}
           >
-            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
             {showLabels && <span>{label}</span>}
           </button>
         );

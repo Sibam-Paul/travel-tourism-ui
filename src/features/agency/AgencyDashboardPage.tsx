@@ -1,19 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Calendar,
-  CheckCircle2,
-  Download,
-  IndianRupee,
-  Mail,
-  MapPin,
-  Phone,
-  Search,
-  Star,
-  Users,
-  Utensils,
-  X,
-} from "lucide-react";
+import { CheckCircle2, Download, Mail, Phone, Search, Star, X } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
 import { formatDate, formatINR } from "@/lib/formatters";
 import { FoodBadge } from "@/components/FoodBadge";
@@ -163,13 +150,16 @@ export function AgencyDashboardPage() {
 
   const statusBadge = (status: BookingStatus) => {
     if (status === "CONFIRMED") {
-      return "border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-700/60 dark:bg-[#182922] dark:text-emerald-300";
+      return "border border-emerald-700/20 bg-emerald-50/75 text-emerald-800 dark:border-emerald-400/20 dark:bg-[#192821] dark:text-emerald-300";
     }
     if (status === "COMPLETED") {
-      return "border border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-700/60 dark:bg-[#172530] dark:text-sky-300";
+      return "border border-sky-700/20 bg-sky-50/75 text-sky-800 dark:border-sky-400/20 dark:bg-[#172530] dark:text-sky-300";
     }
     return "border border-line bg-subtle text-ink-secondary";
   };
+
+  const statusLabel = (status: BookingStatus) =>
+    status === "CONFIRMED" ? "Confirmed" : status === "COMPLETED" ? "Completed" : "Cancelled";
 
   const openBookingDrawer = (booking: Booking) => {
     setStatusError("");
@@ -177,40 +167,34 @@ export function AgencyDashboardPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Agency Header */}
-      <div className="flex flex-col justify-between gap-4 rounded-xl border border-line bg-card p-5 sm:flex-row sm:items-center sm:p-6">
+    <div className="animate-editorial-enter space-y-8">
+      {/* Editorial Agency Header */}
+      <header className="flex flex-col justify-between gap-4 border-b border-line pb-6 sm:flex-row sm:items-end">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            {agency?.destination_name && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-line bg-subtle px-2.5 py-0.5 text-xs font-medium text-ink-secondary">
-                <MapPin className="h-3 w-3 shrink-0 text-accent-link" aria-hidden="true" />
-                {agency.destination_name}
-              </span>
-            )}
-            {agency?.rating && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-amber-900 dark:border-amber-700/60 dark:bg-[#2A2316] dark:text-amber-300">
-                <Star
-                  className="h-3 w-3 fill-amber-500 text-amber-600 dark:text-amber-300"
-                  aria-hidden="true"
-                />
-                {agency.rating}
-              </span>
-            )}
-          </div>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+          {agency && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+              {agency.destination_name && (
+                <span className="font-medium text-accent-link">{agency.destination_name}</span>
+              )}
+              {agency.rating && (
+                <span className="inline-flex items-center gap-1 font-mono tabular-nums text-ink-secondary">
+                  <Star
+                    className="h-3.5 w-3.5 fill-amber-500 text-amber-600 dark:fill-amber-400 dark:text-amber-300"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                  {agency.rating}
+                </span>
+              )}
+            </div>
+          )}
+          <h1 className="mt-1 font-display text-3xl font-normal tracking-tight text-ink sm:text-4xl">
             {agency?.name || "Passenger Manifest"}
           </h1>
           {agency && (
-            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
-              <span className="inline-flex min-w-0 items-center gap-1 break-all">
-                <Mail className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
-                <span className="font-mono">{agency.contact_email}</span>
-              </span>
-              <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-                <Phone className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
-                {agency.phone}
-              </span>
+            <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-ink-muted">
+              <span className="break-all">{agency.contact_email}</span>
+              <span>{agency.phone}</span>
             </p>
           )}
         </div>
@@ -219,355 +203,340 @@ export function AgencyDashboardPage() {
           type="button"
           disabled={bookings.length === 0}
           onClick={exportCsv}
-          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-canvas transition-colors duration-150 hover:bg-accent hover:text-accent-ink disabled:opacity-40"
+          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-40"
         >
-          <Download className="h-4 w-4" aria-hidden="true" />
-          <span>Export Manifest (CSV)</span>
+          <Download className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+          <span>Export manifest (CSV)</span>
         </button>
-      </div>
+      </header>
 
-      {/* 4 KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-line bg-card p-5">
-          <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-            <span>Active Bookings</span>
-            <Calendar className="h-4 w-4 text-accent-link" aria-hidden="true" />
-          </div>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink sm:text-3xl">
+      {/* Unified Hairline KPI Ledger */}
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+        <div className="bg-card p-5">
+          <p className="text-xs text-ink-muted">Active bookings</p>
+          <p className="mt-2 font-mono text-3xl font-medium tabular-nums text-ink">
             {kpis?.active_bookings ?? 0}
           </p>
-          <p className="mt-1 text-xs text-ink-secondary">Confirmed &amp; completed trips</p>
+          <p className="mt-1 text-xs text-ink-secondary">Confirmed &amp; completed</p>
         </div>
 
-        <div className="rounded-xl border border-line bg-card p-5">
-          <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-            <span>Total Travelers</span>
-            <Users className="h-4 w-4 text-sky-700 dark:text-sky-300" aria-hidden="true" />
-          </div>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink sm:text-3xl">
+        <div className="bg-card p-5">
+          <p className="text-xs text-ink-muted">Total travelers</p>
+          <p className="mt-2 font-mono text-3xl font-medium tabular-nums text-ink">
             {kpis?.total_travelers ?? 0}
           </p>
-          <p className="mt-1 text-xs text-ink-secondary">Active passenger headcount</p>
+          <p className="mt-1 text-xs text-ink-secondary">Active passenger seats</p>
         </div>
 
-        <div className="rounded-xl border border-line bg-card p-5">
-          <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-            <span>Meal Prep Split</span>
-            <Utensils
-              className="h-4 w-4 text-emerald-700 dark:text-emerald-300"
-              aria-hidden="true"
-            />
-          </div>
+        <div className="bg-card p-5">
+          <p className="text-xs text-ink-muted">Meal split</p>
           <div className="mt-2 flex items-baseline gap-2.5">
-            <span className="font-mono text-2xl font-semibold tabular-nums text-emerald-800 dark:text-emerald-300">
-              {kpis?.veg_travelers ?? 0}{" "}
-              <span className="font-sans text-xs font-medium text-ink-secondary">Veg</span>
+            <span className="font-mono text-2xl font-medium tabular-nums text-emerald-800 dark:text-emerald-300">
+              {kpis?.veg_travelers ?? 0}
+              <span className="ml-1 font-sans text-xs font-normal text-ink-secondary">Veg</span>
             </span>
             <span className="text-ink-muted">/</span>
-            <span className="font-mono text-2xl font-semibold tabular-nums text-red-800 dark:text-red-300">
-              {kpis?.non_veg_travelers ?? 0}{" "}
-              <span className="font-sans text-xs font-medium text-ink-secondary">Non-Veg</span>
+            <span className="font-mono text-2xl font-medium tabular-nums text-red-800 dark:text-red-300">
+              {kpis?.non_veg_travelers ?? 0}
+              <span className="ml-1 font-sans text-xs font-normal text-ink-secondary">Non-Veg</span>
             </span>
           </div>
-          <p className="mt-1 text-xs text-ink-secondary">Active catering breakdown</p>
+          <p className="mt-1.5 text-xs text-ink-secondary">Catering allocation</p>
         </div>
 
-        <div className="rounded-xl border border-line bg-card p-5">
-          <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-            <span>Confirmed Revenue</span>
-            <IndianRupee
-              className="h-4 w-4 text-amber-700 dark:text-amber-300"
-              aria-hidden="true"
-            />
-          </div>
-          <p className="mt-2 truncate font-mono text-2xl font-semibold tabular-nums text-ink sm:text-3xl">
+        <div className="bg-card p-5">
+          <p className="text-xs text-ink-muted">Confirmed revenue</p>
+          <p className="mt-2 truncate font-mono text-3xl font-medium tabular-nums text-ink">
             {formatINR(kpis?.confirmed_revenue)}
           </p>
           <p className="mt-1 text-xs text-ink-secondary">Inclusive of 5% GST</p>
         </div>
       </div>
 
-      {/* Agency Published Plans */}
+      {/* Published Plans */}
       <AgencyPlansSection />
 
-      {/* Filters Bar */}
-      <div className="grid gap-3 rounded-xl border border-line bg-card p-4 sm:grid-cols-12">
-        <div className="relative sm:col-span-5">
-          <label htmlFor="agency-manifest-search" className="sr-only">
-            Search manifest bookings
-          </label>
-          <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
-            aria-hidden="true"
-          />
-          <input
-            id="agency-manifest-search"
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search tourist name, email, phone, or TRP ref..."
-            className="min-h-10 w-full rounded-lg border border-control bg-input py-2 pl-10 pr-3 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 focus:border-accent focus:outline-none"
-          />
-        </div>
-
-        <div className="sm:col-span-4">
-          <label htmlFor="agency-manifest-month" className="sr-only">
-            Filter by travel month
-          </label>
-          <select
-            id="agency-manifest-month"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-            className="min-h-10 w-full rounded-lg border border-control bg-input px-3 py-2 text-sm text-ink transition-colors duration-150 focus:border-accent focus:outline-none"
-          >
-            {MONTHS.map((m) => (
-              <option key={m || "all"} value={m}>
-                {m ? `Month: ${m}` : "All Travel Months"}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="sm:col-span-3">
-          <label htmlFor="agency-manifest-status" className="sr-only">
-            Filter by booking status
-          </label>
-          <select
-            id="agency-manifest-status"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-10 w-full rounded-lg border border-control bg-input px-3 py-2 text-sm text-ink transition-colors duration-150 focus:border-accent focus:outline-none"
-          >
-            <option value="">All Statuses</option>
-            <option value="CONFIRMED">Confirmed</option>
-            <option value="COMPLETED">Completed</option>
-            <option value="CANCELLED">Cancelled</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Error State */}
-      {isError && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-6 text-center dark:border-red-700/60 dark:bg-[#2B1A19]"
-        >
-          <p className="text-sm font-medium text-red-800 dark:text-red-300">
-            {extractApiError(error, "Could not load agency manifest.")}
-          </p>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition-colors duration-150 hover:bg-accent-hover"
-          >
-            Retry
-          </button>
-        </div>
-      )}
-
-      {/* Passenger Manifest */}
-      <div className="overflow-hidden rounded-xl border border-line bg-card">
-        <div className="flex flex-col justify-between gap-1 border-b border-line px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
-          <h2 className="text-sm font-semibold text-ink">
-            Booked Travelers (
-            <span className="font-mono tabular-nums">
-              {bookings.length} {bookings.length === 1 ? "booking" : "bookings"} ·{" "}
-              {filteredTravelerSum} active seats
-            </span>
-            )
-          </h2>
-          <span className="text-xs text-ink-muted">
-            Select a booking for guest contact and status updates
-          </span>
-        </div>
-
-        {isLoading ? (
-          <div className="space-y-3 p-5">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-14 animate-pulse rounded-lg bg-subtle" />
-            ))}
+      {/* Manifest Section + Weighted Filter Row */}
+      <section className="space-y-4">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+          <div className="relative sm:col-span-6">
+            <label htmlFor="agency-manifest-search" className="sr-only">
+              Search manifest bookings
+            </label>
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+            <input
+              id="agency-manifest-search"
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search guest name, email, phone, or TRP ref"
+              className="min-h-11 w-full rounded-lg border border-line bg-input py-2 pl-10 pr-3.5 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none lg:min-h-10"
+            />
           </div>
-        ) : bookings.length === 0 ? (
-          <div className="p-8 text-center sm:p-12">
-            <p className="text-base font-semibold text-ink">No travelers in this manifest yet</p>
-            <p className="mt-1 text-sm text-ink-secondary">
-              Bookings for {agency?.name || "your agency"} appear here once confirmed.
+
+          <div className="sm:col-span-3">
+            <label htmlFor="agency-manifest-month" className="sr-only">
+              Filter by travel month
+            </label>
+            <select
+              id="agency-manifest-month"
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
+              className="min-h-11 w-full rounded-lg border border-line bg-input py-2 pl-3 pr-9 text-sm text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none lg:min-h-10"
+            >
+              {MONTHS.map((m) => (
+                <option key={m || "all"} value={m}>
+                  {m || "All months"}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sm:col-span-3">
+            <label htmlFor="agency-manifest-status" className="sr-only">
+              Filter by booking status
+            </label>
+            <select
+              id="agency-manifest-status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="min-h-11 w-full rounded-lg border border-line bg-input py-2 pl-3 pr-9 text-sm text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none lg:min-h-10"
+            >
+              <option value="">All statuses</option>
+              <option value="CONFIRMED">Confirmed</option>
+              <option value="COMPLETED">Completed</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
+          </div>
+        </div>
+
+        {isError && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-red-700/25 bg-red-50/80 p-6 text-center dark:border-red-400/25 dark:bg-[#291B1A]"
+          >
+            <p className="text-sm font-medium text-red-800 dark:text-red-300">
+              {extractApiError(error, "Could not load agency manifest.")}
             </p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-accent px-4 py-2 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover"
+            >
+              Retry
+            </button>
           </div>
-        ) : (
-          <>
-            {/* Mobile & Tablet Card Stack */}
-            <div className="divide-y divide-line lg:hidden">
-              {bookings.map((b) => (
-                <div key={b.id} className="space-y-3 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="font-mono text-xs font-semibold tabular-nums text-ink-secondary">
-                        {b.booking_ref}
-                      </span>
-                      <p className="mt-0.5 truncate text-sm font-semibold text-ink">
-                        {b.tourist_name}
-                      </p>
-                      <p className="truncate font-mono text-xs text-ink-muted">
-                        {b.tourist_phone || b.tourist_email}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusBadge(
-                        b.status
-                      )}`}
-                    >
-                      {b.status}
-                    </span>
-                  </div>
+        )}
 
-                  <div className="grid grid-cols-2 gap-2 rounded-lg border border-line bg-subtle p-3 text-xs">
-                    <div className="min-w-0">
-                      <p className="font-medium text-ink-muted">Package</p>
-                      <p className="mt-0.5 truncate font-semibold text-ink">
-                        {b.package_title_snapshot}
-                      </p>
-                      <p className="font-mono tabular-nums text-ink-secondary">
-                        {b.days_snapshot}D / {b.nights_snapshot}N
-                      </p>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-medium text-ink-muted">Departure</p>
-                      <p className="mt-0.5 font-mono font-medium tabular-nums text-ink">
-                        {formatDate(b.start_date)}
-                      </p>
-                      <p className="text-ink-secondary">{b.travel_month}</p>
-                    </div>
-                  </div>
+        {/* Passenger Manifest Ledger */}
+        <div className="overflow-hidden rounded-2xl border border-line bg-card">
+          <div className="flex flex-col justify-between gap-1 border-b border-line px-5 py-4 sm:flex-row sm:items-baseline sm:px-6">
+            <div className="flex items-baseline gap-2.5">
+              <h2 className="font-display text-xl font-normal tracking-tight text-ink">
+                Booked Travelers
+              </h2>
+              <span className="font-mono text-xs tabular-nums text-ink-muted">
+                {bookings.length} {bookings.length === 1 ? "booking" : "bookings"} ·{" "}
+                {filteredTravelerSum} active seats
+              </span>
+            </div>
+            <span className="text-xs text-ink-muted">Select any guest row to view contact info</span>
+          </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold tabular-nums text-ink">
-                        {b.num_travelers} {b.num_travelers === 1 ? "Person" : "Persons"}
-                      </span>
-                      <FoodBadge value={b.selected_food} />
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-sm font-semibold tabular-nums text-ink">
-                        {formatINR(b.total_amount)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => openBookingDrawer(b)}
-                        className="inline-flex min-h-10 items-center justify-center rounded-lg border border-control bg-card px-3 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-subtle"
-                      >
-                        Details
-                      </button>
-                    </div>
-                  </div>
-                </div>
+          {isLoading ? (
+            <div className="space-y-3 p-5">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-14 rounded-xl bg-subtle" />
               ))}
             </div>
-
-            {/* Desktop Operational Table */}
-            <div className="hidden overflow-x-auto lg:block">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-line bg-subtle text-xs font-semibold text-ink-secondary">
-                  <tr>
-                    <th className="px-4 py-3">Booking Ref</th>
-                    <th className="px-4 py-3">Tourist</th>
-                    <th className="px-4 py-3">Package</th>
-                    <th className="px-4 py-3">Departure</th>
-                    <th className="px-4 py-3">Group</th>
-                    <th className="px-4 py-3">Meal</th>
-                    <th className="px-4 py-3 text-right">Total</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {bookings.map((b) => (
-                    <tr
-                      key={b.id}
-                      onClick={() => openBookingDrawer(b)}
-                      className="cursor-pointer transition-colors duration-150 hover:bg-subtle"
-                    >
-                      <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs font-semibold tabular-nums text-ink-secondary">
-                        {b.booking_ref}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <p className="font-semibold text-ink">{b.tourist_name}</p>
-                        <p className="font-mono text-xs text-ink-muted">
+          ) : bookings.length === 0 ? (
+            <div className="p-10 text-center">
+              <p className="font-display text-xl font-normal text-ink">
+                No travelers in this manifest yet
+              </p>
+              <p className="mt-1 text-sm text-ink-secondary">
+                Confirmed trips for {agency?.name || "your agency"} appear here.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Mobile & Tablet Stack */}
+              <div className="divide-y divide-line lg:hidden">
+                {bookings.map((b) => (
+                  <div key={b.id} className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-mono text-xs font-medium tabular-nums text-ink-muted">
+                          {b.booking_ref}
+                        </span>
+                        <p className="mt-0.5 truncate text-sm font-medium text-ink">
+                          {b.tourist_name}
+                        </p>
+                        <p className="truncate font-mono text-xs text-ink-muted">
                           {b.tourist_phone || b.tourist_email}
                         </p>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <p className="font-medium text-ink">{b.package_title_snapshot}</p>
-                        <p className="font-mono text-xs tabular-nums text-ink-muted">
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${statusBadge(
+                          b.status
+                        )}`}
+                      >
+                        {statusLabel(b.status)}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 rounded-lg bg-subtle px-3.5 py-2.5 text-xs">
+                      <div className="min-w-0">
+                        <p className="text-ink-muted">Package</p>
+                        <p className="mt-0.5 truncate font-medium text-ink">
+                          {b.package_title_snapshot}
+                        </p>
+                        <p className="font-mono tabular-nums text-ink-secondary">
                           {b.days_snapshot}D / {b.nights_snapshot}N
                         </p>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5">
-                        <p className="font-mono font-medium tabular-nums text-ink">
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-ink-muted">Departure</p>
+                        <p className="mt-0.5 font-mono font-medium tabular-nums text-ink">
                           {formatDate(b.start_date)}
                         </p>
-                        <p className="text-xs text-ink-muted">{b.travel_month}</p>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 font-mono font-semibold tabular-nums text-ink">
-                        {b.num_travelers} {b.num_travelers === 1 ? "Person" : "Persons"}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5">
-                        <FoodBadge value={b.selected_food} />
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono font-semibold tabular-nums text-ink">
-                        {formatINR(b.total_amount)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusBadge(
-                            b.status
-                          )}`}
-                        >
-                          {b.status}
+                        <p className="text-ink-secondary">{b.travel_month}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs font-medium tabular-nums text-ink">
+                          {b.num_travelers} {b.num_travelers === 1 ? "person" : "persons"}
                         </span>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                        <FoodBadge value={b.selected_food} />
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="font-mono text-sm font-medium tabular-nums text-ink">
+                          {formatINR(b.total_amount)}
+                        </span>
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openBookingDrawer(b);
-                          }}
-                          className="inline-flex min-h-9 items-center justify-center rounded-lg border border-control bg-card px-3 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-subtle"
+                          onClick={() => openBookingDrawer(b)}
+                          className="inline-flex min-h-10 items-center justify-center rounded-lg border border-control bg-card px-3 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
                         >
-                          Manage
+                          Details
                         </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
 
-      {/* Slide-Over Guest Detail Drawer */}
+              {/* Desktop Operational Table */}
+              <div className="hidden overflow-x-auto lg:block">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-line bg-subtle/60 text-xs font-medium text-ink-secondary">
+                    <tr>
+                      <th className="px-5 py-3">Ref</th>
+                      <th className="px-4 py-3">Tourist</th>
+                      <th className="px-4 py-3">Plan</th>
+                      <th className="px-4 py-3">Departure</th>
+                      <th className="px-4 py-3">Group</th>
+                      <th className="px-4 py-3">Meal</th>
+                      <th className="px-4 py-3 text-right">Total</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-5 py-3 text-right">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {bookings.map((b) => (
+                      <tr
+                        key={b.id}
+                        onClick={() => openBookingDrawer(b)}
+                        className="cursor-pointer transition-colors duration-150 hover:bg-subtle/60"
+                      >
+                        <td className="whitespace-nowrap px-5 py-3.5 font-mono text-xs tabular-nums text-ink-muted">
+                          {b.booking_ref}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <p className="font-medium text-ink">{b.tourist_name}</p>
+                          <p className="font-mono text-xs text-ink-muted">
+                            {b.tourist_phone || b.tourist_email}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <p className="font-medium text-ink">{b.package_title_snapshot}</p>
+                          <p className="font-mono text-xs tabular-nums text-ink-muted">
+                            {b.days_snapshot}D / {b.nights_snapshot}N
+                          </p>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <p className="font-mono tabular-nums text-ink">
+                            {formatDate(b.start_date)}
+                          </p>
+                          <p className="text-xs text-ink-muted">{b.travel_month}</p>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 font-mono tabular-nums text-ink">
+                          {b.num_travelers}p
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <FoodBadge value={b.selected_food} />
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono font-medium tabular-nums text-ink">
+                          {formatINR(b.total_amount)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-xs font-medium ${statusBadge(
+                              b.status
+                            )}`}
+                          >
+                            {statusLabel(b.status)}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openBookingDrawer(b);
+                            }}
+                            className="inline-flex min-h-9 items-center justify-center rounded-lg px-2.5 text-xs font-medium text-accent-link transition-colors duration-150 hover:bg-subtle"
+                          >
+                            Manage
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* Slide-Over Guest Drawer */}
       {selectedBooking && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/60"
+          className="fixed inset-0 z-50 flex justify-end bg-black/50"
           onClick={() => setSelectedBooking(null)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="agency-drawer-title"
-            className="flex h-full max-h-[100dvh] w-full max-w-md flex-col overflow-y-auto border-l border-line bg-card p-5 shadow-lg sm:p-6"
+            className="flex h-full max-h-[100dvh] w-full max-w-md flex-col overflow-y-auto border-l border-line bg-card p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
               <div className="min-w-0">
-                <p className="font-mono text-xs font-semibold tabular-nums text-ink-muted">
+                <p className="font-mono text-xs tabular-nums text-ink-muted">
                   {selectedBooking.booking_ref}
                 </p>
                 <h3
                   id="agency-drawer-title"
-                  className="mt-0.5 truncate text-xl font-semibold text-ink"
+                  className="mt-0.5 truncate font-display text-2xl font-normal text-ink"
                 >
                   {selectedBooking.tourist_name}
                 </h3>
@@ -578,67 +547,67 @@ export function AgencyDashboardPage() {
                 aria-label="Close guest details"
                 className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
               >
-                <X className="h-5 w-5" aria-hidden="true" />
+                <X className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
               </button>
             </div>
 
-            <div className="mt-5 flex-1 space-y-4 text-sm">
+            <div className="mt-5 flex-1 space-y-5 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span
-                  className={`rounded-full px-3 py-1 text-xs font-semibold ${statusBadge(
+                  className={`rounded-md px-2.5 py-0.5 text-xs font-medium ${statusBadge(
                     selectedBooking.status
                   )}`}
                 >
-                  {selectedBooking.status}
+                  {statusLabel(selectedBooking.status)}
                 </span>
                 <FoodBadge value={selectedBooking.selected_food} />
               </div>
 
-              <div className="space-y-2 rounded-xl border border-line bg-subtle p-4">
-                <p className="text-xs font-semibold text-ink-muted">Guest Contact</p>
+              <div className="space-y-2 rounded-xl bg-subtle p-4">
+                <p className="text-xs font-medium text-ink-muted">Guest contact</p>
                 <p className="flex items-center gap-2 break-all font-mono text-xs text-ink">
-                  <Mail className="h-4 w-4 shrink-0 text-accent-link" aria-hidden="true" />
+                  <Mail className="h-4 w-4 shrink-0 text-ink-muted" strokeWidth={1.5} />
                   {selectedBooking.tourist_email}
                 </p>
                 <p className="flex items-center gap-2 font-mono text-xs tabular-nums text-ink">
-                  <Phone className="h-4 w-4 shrink-0 text-accent-link" aria-hidden="true" />
+                  <Phone className="h-4 w-4 shrink-0 text-ink-muted" strokeWidth={1.5} />
                   {selectedBooking.tourist_phone || "Not provided"}
                 </p>
               </div>
 
-              <div className="space-y-2 rounded-xl border border-line bg-card p-4">
-                <p className="text-xs font-semibold text-ink-muted">Trip Details</p>
-                <p className="font-semibold text-ink">{selectedBooking.package_title_snapshot}</p>
+              <div className="space-y-2 border-t border-line pt-4">
+                <p className="text-xs font-medium text-ink-muted">Itinerary details</p>
+                <p className="font-medium text-ink">{selectedBooking.package_title_snapshot}</p>
                 <p className="font-mono text-xs tabular-nums text-ink-secondary">
-                  {selectedBooking.days_snapshot} Days / {selectedBooking.nights_snapshot} Nights ·
-                  Departure: {formatDate(selectedBooking.start_date)} ({selectedBooking.travel_month}
-                  )
+                  {selectedBooking.days_snapshot}D / {selectedBooking.nights_snapshot}N ·{" "}
+                  {formatDate(selectedBooking.start_date)} ({selectedBooking.travel_month})
                 </p>
                 <p className="text-xs text-ink-secondary">
                   Group size:{" "}
-                  <strong className="font-mono font-semibold tabular-nums text-ink">
+                  <span className="font-mono font-medium tabular-nums text-ink">
                     {selectedBooking.num_travelers}{" "}
                     {selectedBooking.num_travelers === 1 ? "traveler" : "travelers"}
-                  </strong>
+                  </span>
                 </p>
                 {selectedBooking.special_requests && (
-                  <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-[#2A2316] dark:text-amber-200">
-                    <strong>Special Request:</strong> {selectedBooking.special_requests}
+                  <div className="mt-2 rounded-lg border border-amber-700/20 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-400/20 dark:bg-[#2A2316] dark:text-amber-200">
+                    <span className="font-medium">Special request:</span>{" "}
+                    {selectedBooking.special_requests}
                   </div>
                 )}
               </div>
 
-              <div className="space-y-1.5 rounded-xl border border-line bg-card p-4 text-xs">
-                <p className="mb-2 font-semibold text-ink-muted">Billing Snapshot</p>
+              <div className="space-y-2 border-t border-line pt-4 text-xs">
+                <p className="font-medium text-ink-muted">Billing summary</p>
                 <div className="flex justify-between gap-2 text-ink-secondary">
-                  <span>Base Rate / Person</span>
+                  <span>Base rate / person</span>
                   <span className="font-mono tabular-nums text-ink">
                     {formatINR(selectedBooking.base_price_snapshot)}
                   </span>
                 </div>
                 {parseFloat(selectedBooking.food_surcharge_snapshot) > 0 && (
                   <div className="flex justify-between gap-2 text-ink-secondary">
-                    <span>Non-Veg Surcharge / Person</span>
+                    <span>Non-veg surcharge / person</span>
                     <span className="font-mono tabular-nums text-ink">
                       {formatINR(selectedBooking.food_surcharge_snapshot)}
                     </span>
@@ -656,8 +625,8 @@ export function AgencyDashboardPage() {
                     {formatINR(selectedBooking.tax_amount)}
                   </span>
                 </div>
-                <div className="flex justify-between gap-2 border-t border-line pt-2 text-sm font-semibold text-ink">
-                  <span>Total Collected</span>
+                <div className="flex justify-between gap-2 border-t border-line pt-2.5 text-sm font-medium text-ink">
+                  <span>Total collected</span>
                   <span className="font-mono tabular-nums text-accent-link">
                     {formatINR(selectedBooking.total_amount)}
                   </span>
@@ -667,7 +636,7 @@ export function AgencyDashboardPage() {
               {statusError && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-700/60 dark:bg-[#2B1A19] dark:text-red-300"
+                  className="rounded-lg border border-red-700/25 bg-red-50/80 p-3 text-xs text-red-800 dark:border-red-400/25 dark:bg-[#291B1A] dark:text-red-300"
                 >
                   {statusError}
                 </div>
@@ -686,11 +655,11 @@ export function AgencyDashboardPage() {
                         status: "COMPLETED",
                       })
                     }
-                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-canvas transition-colors duration-150 hover:bg-emerald-700 hover:text-white disabled:opacity-60"
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60"
                   >
-                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                     <span>
-                      {statusMutation.isPending ? "Updating..." : "Mark Trip as Completed"}
+                      {statusMutation.isPending ? "Updating..." : "Mark trip completed"}
                     </span>
                   </button>
                 ) : (
@@ -703,9 +672,9 @@ export function AgencyDashboardPage() {
                         status: "CONFIRMED",
                       })
                     }
-                    className="min-h-11 w-full rounded-lg border border-control bg-card px-4 py-2.5 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-subtle disabled:opacity-60"
+                    className="min-h-11 w-full rounded-lg border border-control bg-card px-4 py-2.5 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle disabled:opacity-60"
                   >
-                    Reopen as Confirmed
+                    Reopen as confirmed
                   </button>
                 )}
               </div>

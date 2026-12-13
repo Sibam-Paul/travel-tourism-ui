@@ -1,21 +1,13 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Activity,
-  Ban,
-  Building2,
   Check,
   CheckCircle2,
   Copy,
-  KeyRound,
-  LogOut,
+  MoreHorizontal,
   RefreshCw,
-  RotateCcw,
   Search,
-  ShieldCheck,
   Star,
-  UserCheck,
-  Users,
   X,
 } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
@@ -58,6 +50,8 @@ export function AdminUsersPage() {
   const [tab, setTab] = useState<DirectoryTab>("ALL");
   const [search, setSearch] = useState("");
   const [banner, setBanner] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
   const [passwordTarget, setPasswordTarget] = useState<AdminUserRecord | null>(null);
   const [newPassword, setNewPassword] = useState("");
@@ -69,16 +63,30 @@ export function AdminUsersPage() {
   } | null>(null);
 
   useEffect(() => {
-    if (!roleTarget && !passwordTarget) return;
+    if (!roleTarget && !passwordTarget && !openMenuKey) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setRoleTarget(null);
         setPasswordTarget(null);
+        setOpenMenuKey(null);
+      }
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (
+        openMenuKey &&
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(e.target as Node)
+      ) {
+        setOpenMenuKey(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [roleTarget, passwordTarget]);
+    document.addEventListener("mousedown", onMouseDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onMouseDown);
+    };
+  }, [roleTarget, passwordTarget, openMenuKey]);
 
   const queryParams = (() => {
     const params: Record<string, string> = {};
@@ -113,10 +121,12 @@ export function AdminUsersPage() {
       return res.data;
     },
     onSuccess: (res) => {
+      setOpenMenuKey(null);
       setBanner({ type: "ok", text: res.detail });
       invalidateUserQueries();
     },
     onError: (err) => {
+      setOpenMenuKey(null);
       setBanner({ type: "err", text: extractApiError(err, "Failed to update account access.") });
     },
   });
@@ -178,12 +188,15 @@ export function AdminUsersPage() {
     setTimeout(() => setCopiedPwd(false), 2000);
   };
 
+  const roleLabel = (role: UserRole) =>
+    role === "ADMIN" ? "Admin" : role === "AGENCY" ? "Agency" : "Tourist";
+
   const roleBadgeClass = (role: UserRole) => {
     if (role === "ADMIN") {
-      return "border border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-700/60 dark:bg-[#2A2316] dark:text-amber-300";
+      return "border border-amber-700/20 bg-amber-50/75 text-amber-900 dark:border-amber-400/20 dark:bg-[#2A2316] dark:text-amber-300";
     }
     if (role === "AGENCY") {
-      return "border border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-700/60 dark:bg-[#172530] dark:text-sky-300";
+      return "border border-sky-700/20 bg-sky-50/75 text-sky-800 dark:border-sky-400/20 dark:bg-[#172530] dark:text-sky-300";
     }
     return "border border-line bg-subtle text-ink-secondary";
   };
@@ -192,11 +205,11 @@ export function AdminUsersPage() {
     if (!record.is_active) {
       return (
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-800 dark:border-red-700/60 dark:bg-[#2B1A19] dark:text-red-300">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-red-700/20 bg-red-50/75 px-2 py-0.5 text-xs font-medium text-red-800 dark:border-red-400/20 dark:bg-[#291B1A] dark:text-red-300">
             <span className="h-1.5 w-1.5 rounded-full bg-red-700 dark:bg-red-300" aria-hidden="true" />
             Revoked
           </span>
-          <p className="mt-1 font-mono text-[11px] tabular-nums text-ink-muted">
+          <p className="mt-1 font-mono text-xs tabular-nums text-ink-muted">
             Suspended {formatRelativeTime(record.revoked_at)}
           </p>
         </div>
@@ -206,14 +219,14 @@ export function AdminUsersPage() {
     if (record.is_online) {
       return (
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:border-emerald-700/60 dark:bg-[#182922] dark:text-emerald-300">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-700/20 bg-emerald-50/75 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-400/20 dark:bg-[#192821] dark:text-emerald-300">
             <span
               className="h-1.5 w-1.5 rounded-full bg-emerald-700 dark:bg-emerald-300"
               aria-hidden="true"
             />
             Online Now
           </span>
-          <p className="mt-1 font-mono text-[11px] tabular-nums text-ink-secondary">
+          <p className="mt-1 font-mono text-xs tabular-nums text-ink-secondary">
             Seen {formatRelativeTime(record.last_seen_at)}
           </p>
         </div>
@@ -222,205 +235,214 @@ export function AdminUsersPage() {
 
     return (
       <div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subtle px-2.5 py-0.5 text-xs font-medium text-ink-secondary">
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-line bg-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary">
           <span className="h-1.5 w-1.5 rounded-full bg-ink-muted" aria-hidden="true" />
           Offline
         </span>
-        <p className="mt-1 font-mono text-[11px] tabular-nums text-ink-muted">
-          Last seen: {formatRelativeTime(record.last_seen_at || record.last_login)}
+        <p className="mt-1 font-mono text-xs tabular-nums text-ink-muted">
+          Seen {formatRelativeTime(record.last_seen_at || record.last_login)}
         </p>
       </div>
     );
   };
 
-  const renderActions = (record: AdminUserRecord, isSelf: boolean, mobile = false) => {
-    const btnPad = mobile ? "min-h-10 px-3 py-1.5 text-xs" : "min-h-9 px-2.5 py-1 text-xs";
+  const renderRowControls = (
+    record: AdminUserRecord,
+    isSelf: boolean,
+    idx: number,
+    scope: "mobile" | "desktop"
+  ) => {
+    const key = `${scope}-${record.id}`;
+    const isOpen = openMenuKey === key;
+    const openUpward = idx >= users.length - 2 && users.length > 2;
 
     return (
-      <div className={`flex flex-wrap gap-1.5 ${mobile ? "justify-start" : "justify-end"}`}>
-        {!isSelf && record.role !== "ADMIN" && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => setRoleTarget({ record, nextRole: "ADMIN" })}
-            className={`inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 font-semibold text-amber-900 transition-colors duration-150 hover:bg-amber-100 disabled:opacity-50 dark:border-amber-700/60 dark:bg-[#2A2316] dark:text-amber-300 dark:hover:bg-[#3A301F] ${btnPad}`}
-          >
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Make Admin</span>
-          </button>
-        )}
-
-        {!isSelf && record.role === "ADMIN" && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              setRoleTarget({
-                record,
-                nextRole: record.agency ? "AGENCY" : "TOURIST",
-              })
-            }
-            className={`inline-flex items-center gap-1 rounded-lg border border-control bg-card font-semibold text-ink transition-colors duration-150 hover:bg-subtle disabled:opacity-50 ${btnPad}`}
-          >
-            <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Demote</span>
-          </button>
-        )}
-
+      <div
+        className={`flex items-center gap-1.5 ${
+          scope === "mobile" ? "justify-end" : "justify-end"
+        }`}
+      >
         <button
           type="button"
           disabled={busy}
           onClick={() => {
+            setOpenMenuKey(null);
             setPasswordTarget(record);
             setNewPassword("");
             setCopiedPwd(false);
           }}
-          className={`inline-flex items-center gap-1 rounded-lg border border-control bg-card font-semibold text-ink transition-colors duration-150 hover:bg-subtle disabled:opacity-50 ${btnPad}`}
+          className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-xs font-medium text-ink-secondary transition-colors duration-150 hover:bg-subtle hover:text-ink disabled:opacity-50"
         >
-          <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Password</span>
+          Password
         </button>
 
-        {!isSelf && record.is_active && record.is_online && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              revokeMutation.mutate({
-                userId: record.id,
-                mode: "FORCE_LOGOUT",
-              })
-            }
-            className={`inline-flex items-center gap-1 rounded-lg border border-control bg-card font-semibold text-ink transition-colors duration-150 hover:bg-subtle disabled:opacity-50 ${btnPad}`}
+        {!isSelf && (
+          <div
+            ref={isOpen ? menuContainerRef : undefined}
+            className="relative inline-block text-left"
           >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Kick Out</span>
-          </button>
-        )}
+            <button
+              type="button"
+              disabled={busy}
+              aria-expanded={isOpen}
+              aria-haspopup="menu"
+              aria-label={`Manage actions for ${record.full_name}`}
+              onClick={() => setOpenMenuKey((prev) => (prev === key ? null : key))}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-card text-ink-secondary transition-colors duration-150 hover:border-control hover:bg-subtle hover:text-ink disabled:opacity-50"
+            >
+              <MoreHorizontal className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+            </button>
 
-        {!isSelf && record.is_active && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => revokeMutation.mutate({ userId: record.id, mode: "SUSPEND" })}
-            className={`inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 font-semibold text-red-800 transition-colors duration-150 hover:bg-red-100 disabled:opacity-50 dark:border-red-700/60 dark:bg-[#2B1A19] dark:text-red-300 dark:hover:bg-[#3A2220] ${btnPad}`}
-          >
-            <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Revoke</span>
-          </button>
-        )}
+            {isOpen && (
+              <div
+                role="menu"
+                aria-label={`Actions for ${record.full_name}`}
+                className={`absolute right-0 z-30 w-44 rounded-xl border border-line bg-card p-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.1)] dark:shadow-[0_16px_32px_rgba(0,0,0,0.5)] ${
+                  openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
+                }`}
+              >
+                {record.role !== "ADMIN" ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenMenuKey(null);
+                      setRoleTarget({ record, nextRole: "ADMIN" });
+                    }}
+                    className="flex min-h-9 w-full items-center rounded-lg px-2.5 text-left text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
+                  >
+                    Make admin
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenMenuKey(null);
+                      setRoleTarget({
+                        record,
+                        nextRole: record.agency ? "AGENCY" : "TOURIST",
+                      });
+                    }}
+                    className="flex min-h-9 w-full items-center rounded-lg px-2.5 text-left text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
+                  >
+                    Demote role
+                  </button>
+                )}
 
-        {!isSelf && !record.is_active && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => revokeMutation.mutate({ userId: record.id, mode: "RESTORE" })}
-            className={`inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 font-semibold text-emerald-800 transition-colors duration-150 hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-700/60 dark:bg-[#182922] dark:text-emerald-300 dark:hover:bg-[#20382E] ${btnPad}`}
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Restore</span>
-          </button>
+                {record.is_active && record.is_online && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() =>
+                      revokeMutation.mutate({ userId: record.id, mode: "FORCE_LOGOUT" })
+                    }
+                    className="flex min-h-9 w-full items-center rounded-lg px-2.5 text-left text-xs font-medium text-ink-secondary transition-colors duration-150 hover:bg-subtle hover:text-ink"
+                  >
+                    Force logout
+                  </button>
+                )}
+
+                {record.is_active ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => revokeMutation.mutate({ userId: record.id, mode: "SUSPEND" })}
+                    className="flex min-h-9 w-full items-center rounded-lg px-2.5 text-left text-xs font-medium text-red-700 transition-colors duration-150 hover:bg-red-50/75 dark:text-red-300 dark:hover:bg-[#291B1A]"
+                  >
+                    Revoke access
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => revokeMutation.mutate({ userId: record.id, mode: "RESTORE" })}
+                    className="flex min-h-9 w-full items-center rounded-lg px-2.5 text-left text-xs font-medium text-emerald-700 transition-colors duration-150 hover:bg-emerald-50/75 dark:text-emerald-300 dark:hover:bg-[#192821]"
+                  >
+                    Restore access
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         )}
       </div>
     );
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <div className="animate-editorial-enter space-y-8">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-            Users &amp; Agency Directory
+          <h1 className="font-display text-3xl font-normal tracking-tight text-ink sm:text-4xl">
+            Users &amp; Directory
           </h1>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Monitor active agencies and tourists, revoke sessions, assign Admin roles, and reset
-            passwords.
+          <p className="mt-1.5 text-sm text-ink-secondary">
+            Account presence, role assignments, session revocation, and password resets.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => refetch()}
-          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 self-start rounded-lg border border-control bg-card px-3.5 py-2 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-subtle sm:self-auto"
+          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 self-start rounded-lg border border-control bg-card px-3.5 py-2 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle sm:self-auto"
         >
           <RefreshCw
-            className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`}
+            className={`h-3.5 w-3.5 text-ink-muted ${isFetching ? "animate-spin" : ""}`}
+            strokeWidth={1.5}
             aria-hidden="true"
           />
-          <span>Refresh Status</span>
+          <span>Refresh status</span>
         </button>
-      </div>
+      </header>
 
-      {/* Metrics Strip */}
-      <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-card sm:grid-cols-3 lg:grid-cols-5">
-        <div className="border-b border-r border-line p-4 lg:border-b-0">
-          <p className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-            <span>Online Now</span>
-            <Activity
-              className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-300"
-              aria-hidden="true"
-            />
-          </p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-emerald-800 dark:text-emerald-300">
+      {/* Unified Metrics Strip */}
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-3 lg:grid-cols-5">
+        <div className="bg-card p-4 sm:p-5">
+          <p className="text-xs text-ink-muted">Online now</p>
+          <p className="mt-1.5 font-mono text-2xl font-medium tabular-nums text-emerald-800 dark:text-emerald-300">
             {summary?.online_now ?? 0}
           </p>
           <p className="mt-0.5 text-xs text-ink-secondary">Active within 15m</p>
         </div>
 
-        <div className="border-b border-line p-4 sm:border-r lg:border-b-0">
-          <p className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-            <span>Agencies Online</span>
-            <Building2 className="h-3.5 w-3.5 text-sky-700 dark:text-sky-300" aria-hidden="true" />
-          </p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
+        <div className="bg-card p-4 sm:p-5">
+          <p className="text-xs text-ink-muted">Agencies online</p>
+          <p className="mt-1.5 font-mono text-2xl font-medium tabular-nums text-ink">
             {summary?.online_agencies ?? 0}
-            <span className="text-xs font-normal text-ink-muted">
-              {" "}
+            <span className="ml-1 text-xs font-normal text-ink-muted">
               / {summary?.total_agencies ?? 0}
             </span>
           </p>
           <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-secondary">
-            {summary?.active_agencies ?? 0} active accounts
+            {summary?.active_agencies ?? 0} active
           </p>
         </div>
 
-        <div className="border-b border-r border-line p-4 sm:border-r-0 lg:border-b-0 lg:border-r">
-          <p className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-            <span>Tourists Online</span>
-            <Users className="h-3.5 w-3.5 text-accent-link" aria-hidden="true" />
-          </p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
+        <div className="bg-card p-4 sm:p-5">
+          <p className="text-xs text-ink-muted">Tourists online</p>
+          <p className="mt-1.5 font-mono text-2xl font-medium tabular-nums text-ink">
             {summary?.online_tourists ?? 0}
-            <span className="text-xs font-normal text-ink-muted">
-              {" "}
+            <span className="ml-1 text-xs font-normal text-ink-muted">
               / {summary?.total_tourists ?? 0}
             </span>
           </p>
-          <p className="mt-0.5 text-xs text-ink-secondary">Registered travelers</p>
+          <p className="mt-0.5 text-xs text-ink-secondary">Registered accounts</p>
         </div>
 
-        <div className="border-b border-line p-4 sm:border-b-0 sm:border-r">
-          <p className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-            <span>Admins</span>
-            <ShieldCheck
-              className="h-3.5 w-3.5 text-amber-700 dark:text-amber-300"
-              aria-hidden="true"
-            />
-          </p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
+        <div className="bg-card p-4 sm:p-5">
+          <p className="text-xs text-ink-muted">Admins</p>
+          <p className="mt-1.5 font-mono text-2xl font-medium tabular-nums text-ink">
             {summary?.total_admins ?? 0}
           </p>
           <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-secondary">
-            {summary?.online_admins ?? 0} online right now
+            {summary?.online_admins ?? 0} online
           </p>
         </div>
 
-        <div className="col-span-2 p-4 sm:col-span-2 lg:col-span-1">
-          <p className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-            <span>Revoked</span>
-            <Ban className="h-3.5 w-3.5 text-red-700 dark:text-red-300" aria-hidden="true" />
-          </p>
-          <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-red-800 dark:text-red-300">
+        <div className="col-span-2 bg-card p-4 sm:col-span-2 sm:p-5 lg:col-span-1">
+          <p className="text-xs text-ink-muted">Revoked</p>
+          <p className="mt-1.5 font-mono text-2xl font-medium tabular-nums text-red-800 dark:text-red-300">
             {summary?.revoked_accounts ?? 0}
           </p>
           <p className="mt-0.5 text-xs text-ink-secondary">Suspended accounts</p>
@@ -431,16 +453,17 @@ export function AdminUsersPage() {
       {banner && (
         <div
           role={banner.type === "err" ? "alert" : "status"}
-          className={`flex items-center justify-between gap-2 rounded-lg border px-4 py-3 text-xs font-medium ${
+          className={`flex items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs font-medium ${
             banner.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-700/60 dark:bg-[#182922] dark:text-emerald-300"
-              : "border-red-200 bg-red-50 text-red-800 dark:border-red-700/60 dark:bg-[#2B1A19] dark:text-red-300"
+              ? "border-emerald-700/25 bg-emerald-50/80 text-emerald-800 dark:border-emerald-400/25 dark:bg-[#192821] dark:text-emerald-300"
+              : "border-red-700/25 bg-red-50/80 text-red-800 dark:border-red-400/25 dark:bg-[#291B1A] dark:text-red-300"
           }`}
         >
           <span className="flex items-center gap-2">
             {banner.type === "ok" && (
               <CheckCircle2
                 className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-300"
+                strokeWidth={1.5}
                 aria-hidden="true"
               />
             )}
@@ -452,17 +475,17 @@ export function AdminUsersPage() {
             aria-label="Dismiss notification"
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors duration-150 hover:bg-black/5 dark:hover:bg-white/10"
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <X className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
       )}
 
       {/* Filter Tabs & Search */}
-      <div className="flex flex-col justify-between gap-3 rounded-xl border border-line bg-card p-3.5 lg:flex-row lg:items-center">
+      <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
         <div
           role="tablist"
           aria-label="Filter user directory"
-          className="flex max-w-full gap-1 overflow-x-auto rounded-lg border border-line bg-well p-1 lg:flex-wrap lg:overflow-visible"
+          className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg border border-line bg-well p-1"
         >
           {(
             [
@@ -480,13 +503,14 @@ export function AdminUsersPage() {
               role="tab"
               aria-selected={tab === key}
               onClick={() => setTab(key)}
-              className={`min-h-10 shrink-0 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+              className={`min-h-9 shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-150 ${
                 tab === key
-                  ? "bg-elevated text-ink shadow-xs ring-1 ring-line"
+                  ? "bg-elevated text-ink ring-1 ring-line"
                   : "text-ink-secondary hover:text-ink"
               }`}
             >
-              {label} (<span className="font-mono tabular-nums">{count}</span>)
+              {label}{" "}
+              <span className="ml-1 font-mono tabular-nums text-ink-muted">{count}</span>
             </button>
           ))}
         </div>
@@ -497,6 +521,7 @@ export function AdminUsersPage() {
           </label>
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+            strokeWidth={1.5}
             aria-hidden="true"
           />
           <input
@@ -504,8 +529,8 @@ export function AdminUsersPage() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, email, agency, place..."
-            className="min-h-10 w-full rounded-lg border border-control bg-input py-2 pl-9 pr-3 text-xs text-ink placeholder:text-ink-muted transition-colors duration-150 focus:border-accent focus:outline-none"
+            placeholder="Search name, email, agency"
+            className="min-h-10 w-full rounded-lg border border-line bg-input py-2 pl-9 pr-3 text-xs text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none"
           />
         </div>
       </div>
@@ -513,18 +538,18 @@ export function AdminUsersPage() {
       {isError && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-700/60 dark:bg-[#2B1A19] dark:text-red-300"
+          className="rounded-xl border border-red-700/25 bg-red-50/80 p-4 text-sm text-red-800 dark:border-red-400/25 dark:bg-[#291B1A] dark:text-red-300"
         >
           {extractApiError(error, "Could not load user directory.")}
         </div>
       )}
 
-      {/* Users & Agencies Directory */}
-      <div className="overflow-hidden rounded-xl border border-line bg-card">
+      {/* Directory Ledger */}
+      <div className="rounded-2xl border border-line bg-card">
         {isLoading ? (
           <div className="space-y-3 p-5">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-16 animate-pulse rounded-lg bg-subtle" />
+              <div key={i} className="h-16 rounded-xl bg-subtle" />
             ))}
           </div>
         ) : users.length === 0 ? (
@@ -533,41 +558,41 @@ export function AdminUsersPage() {
           </div>
         ) : (
           <>
-            {/* Mobile & Tablet Card Stack */}
+            {/* Mobile & Tablet Stack */}
             <div className="divide-y divide-line lg:hidden">
-              {users.map((record) => {
+              {users.map((record, idx) => {
                 const isSelf = record.id === currentUser?.id;
                 return (
                   <div
                     key={record.id}
                     className={`space-y-3 p-4 ${
-                      record.is_active ? "" : "bg-red-50/50 dark:bg-[#2B1A19]/40"
+                      record.is_active ? "" : "bg-red-50/40 dark:bg-[#291B1A]/40"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <p className="truncate text-sm font-semibold text-ink">
+                          <p className="truncate text-sm font-medium text-ink">
                             {record.full_name}
                           </p>
                           {isSelf && (
-                            <span className="rounded bg-ink px-1.5 py-0.5 text-[10px] font-semibold text-canvas">
-                              YOU
+                            <span className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[11px] font-medium text-ink-secondary">
+                              You
                             </span>
                           )}
                           <span
-                            className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold ${roleBadgeClass(
+                            className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${roleBadgeClass(
                               record.role
                             )}`}
                           >
-                            {record.role}
+                            {roleLabel(record.role)}
                           </span>
                         </div>
                         <p className="mt-0.5 truncate font-mono text-xs text-ink-secondary">
                           {record.email}
                         </p>
                         {record.phone && (
-                          <p className="font-mono text-[11px] tabular-nums text-ink-muted">
+                          <p className="font-mono text-xs tabular-nums text-ink-muted">
                             {record.phone}
                           </p>
                         )}
@@ -575,33 +600,28 @@ export function AdminUsersPage() {
                       <div className="shrink-0 text-right">{renderPresenceBadge(record)}</div>
                     </div>
 
-                    <div className="rounded-lg border border-line bg-subtle p-3 text-xs">
+                    <div className="rounded-lg bg-subtle px-3.5 py-2.5 text-xs">
                       {record.agency ? (
                         <div className="space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-ink">{record.agency.name}</span>
-                            <span
-                              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                                record.agency.is_active
-                                  ? "border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-700/60 dark:bg-[#182922] dark:text-emerald-300"
-                                  : "border border-line bg-card text-ink-secondary"
-                              }`}
-                            >
-                              {record.agency.is_active ? "LISTED" : "PAUSED"}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium text-ink">{record.agency.name}</span>
+                            <span className="font-mono text-[11px] text-ink-muted">
+                              {record.agency.is_active ? "Listed" : "Paused"}
                             </span>
                           </div>
                           <p className="flex items-center gap-1.5 text-ink-secondary">
                             <span>{record.agency.destination_name}</span>
                             <span>·</span>
-                            <span className="inline-flex items-center gap-0.5 font-mono tabular-nums text-amber-800 dark:text-amber-300">
+                            <span className="inline-flex items-center gap-0.5 font-mono tabular-nums">
                               <Star
-                                className="h-3 w-3 fill-amber-500 text-amber-600 dark:text-amber-300"
+                                className="h-3 w-3 fill-amber-500 text-amber-600 dark:fill-amber-400 dark:text-amber-300"
+                                strokeWidth={1.5}
                                 aria-hidden="true"
                               />
                               {record.agency.rating}
                             </span>
                           </p>
-                          <p className="font-mono text-[11px] tabular-nums text-ink-muted">
+                          <p className="font-mono text-xs tabular-nums text-ink-muted">
                             {record.agency.packages_count} pkg · {record.agency.active_bookings}{" "}
                             bookings · {record.agency.total_travelers} travelers
                           </p>
@@ -609,38 +629,36 @@ export function AdminUsersPage() {
                       ) : (
                         <div className="flex items-center justify-between text-ink-secondary">
                           <span className="font-mono tabular-nums">
-                            <strong className="font-semibold text-ink">
-                              {record.bookings_count}
-                            </strong>{" "}
-                            {record.bookings_count === 1 ? "trip booked" : "trips booked"}
+                            {record.bookings_count}{" "}
+                            {record.bookings_count === 1 ? "trip" : "trips"}
                           </span>
-                          <span className="font-mono text-[11px] tabular-nums text-ink-muted">
+                          <span className="font-mono text-xs tabular-nums text-ink-muted">
                             Joined {formatRelativeTime(record.date_joined)}
                           </span>
                         </div>
                       )}
                     </div>
 
-                    {renderActions(record, isSelf, true)}
+                    {renderRowControls(record, isSelf, idx, "mobile")}
                   </div>
                 );
               })}
             </div>
 
             {/* Desktop Operational Table */}
-            <div className="hidden overflow-x-auto lg:block">
+            <div className="hidden lg:block">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-line bg-subtle text-xs font-semibold text-ink-secondary">
+                <thead className="border-b border-line bg-subtle/60 text-xs font-medium text-ink-secondary">
                   <tr>
-                    <th className="px-4 py-3">Account</th>
+                    <th className="px-5 py-3">Account</th>
                     <th className="px-4 py-3">Role</th>
-                    <th className="px-4 py-3">Presence &amp; Status</th>
-                    <th className="px-4 py-3">Agency / Usage Details</th>
-                    <th className="px-4 py-3 text-right">Access Controls</th>
+                    <th className="px-4 py-3">Presence</th>
+                    <th className="px-4 py-3">Agency / activity</th>
+                    <th className="px-5 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {users.map((record) => {
+                  {users.map((record, idx) => {
                     const isSelf = record.id === currentUser?.id;
 
                     return (
@@ -648,22 +666,22 @@ export function AdminUsersPage() {
                         key={record.id}
                         className={
                           record.is_active
-                            ? "transition-colors duration-150 hover:bg-subtle"
-                            : "bg-red-50/40 dark:bg-[#2B1A19]/40"
+                            ? "transition-colors duration-150 hover:bg-subtle/60"
+                            : "bg-red-50/40 dark:bg-[#291B1A]/40"
                         }
                       >
-                        <td className="px-4 py-3.5">
+                        <td className="px-5 py-3.5">
                           <div className="flex items-center gap-2">
-                            <p className="font-semibold text-ink">{record.full_name}</p>
+                            <p className="font-medium text-ink">{record.full_name}</p>
                             {isSelf && (
-                              <span className="rounded bg-ink px-1.5 py-0.5 text-[10px] font-semibold text-canvas">
-                                YOU
+                              <span className="rounded bg-subtle px-1.5 py-0.5 font-mono text-[11px] font-medium text-ink-secondary">
+                                You
                               </span>
                             )}
                           </div>
                           <p className="font-mono text-xs text-ink-secondary">{record.email}</p>
                           {record.phone && (
-                            <p className="font-mono text-[11px] tabular-nums text-ink-muted">
+                            <p className="font-mono text-xs tabular-nums text-ink-muted">
                               {record.phone}
                             </p>
                           )}
@@ -671,11 +689,11 @@ export function AdminUsersPage() {
 
                         <td className="whitespace-nowrap px-4 py-3.5">
                           <span
-                            className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ${roleBadgeClass(
+                            className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${roleBadgeClass(
                               record.role
                             )}`}
                           >
-                            {record.role}
+                            {roleLabel(record.role)}
                           </span>
                         </td>
 
@@ -686,30 +704,31 @@ export function AdminUsersPage() {
                         <td className="px-4 py-3.5 text-xs">
                           {record.agency ? (
                             <div className="space-y-0.5">
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-semibold text-ink">{record.agency.name}</span>
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium text-ink">{record.agency.name}</span>
                                 <span
-                                  className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                  className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-medium ${
                                     record.agency.is_active
-                                      ? "border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-700/60 dark:bg-[#182922] dark:text-emerald-300"
-                                      : "border border-line bg-subtle text-ink-secondary"
+                                      ? "bg-emerald-50/75 text-emerald-800 dark:bg-[#192821] dark:text-emerald-300"
+                                      : "bg-subtle text-ink-muted"
                                   }`}
                                 >
-                                  {record.agency.is_active ? "LISTED" : "PAUSED"}
+                                  {record.agency.is_active ? "Listed" : "Paused"}
                                 </span>
                               </div>
                               <p className="flex items-center gap-1.5 text-ink-secondary">
                                 <span>{record.agency.destination_name}</span>
                                 <span>·</span>
-                                <span className="inline-flex items-center gap-0.5 font-mono tabular-nums text-amber-800 dark:text-amber-300">
+                                <span className="inline-flex items-center gap-0.5 font-mono tabular-nums">
                                   <Star
-                                    className="h-3 w-3 fill-amber-500 text-amber-600 dark:text-amber-300"
+                                    className="h-3 w-3 fill-amber-500 text-amber-600 dark:fill-amber-400 dark:text-amber-300"
+                                    strokeWidth={1.5}
                                     aria-hidden="true"
                                   />
                                   {record.agency.rating}
                                 </span>
                               </p>
-                              <p className="font-mono text-[11px] tabular-nums text-ink-muted">
+                              <p className="font-mono text-xs tabular-nums text-ink-muted">
                                 {record.agency.packages_count} pkg · {record.agency.active_bookings}{" "}
                                 bookings · {record.agency.total_travelers} travelers
                               </p>
@@ -717,20 +736,18 @@ export function AdminUsersPage() {
                           ) : (
                             <div className="space-y-0.5 text-ink-secondary">
                               <p className="font-mono text-xs tabular-nums">
-                                <strong className="font-semibold text-ink">
-                                  {record.bookings_count}
-                                </strong>{" "}
+                                {record.bookings_count}{" "}
                                 {record.bookings_count === 1 ? "trip booked" : "trips booked"}
                               </p>
-                              <p className="font-mono text-[11px] tabular-nums text-ink-muted">
+                              <p className="font-mono text-xs tabular-nums text-ink-muted">
                                 Joined {formatRelativeTime(record.date_joined)}
                               </p>
                             </div>
                           )}
                         </td>
 
-                        <td className="whitespace-nowrap px-4 py-3.5 text-right">
-                          {renderActions(record, isSelf, false)}
+                        <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                          {renderRowControls(record, isSelf, idx, "desktop")}
                         </td>
                       </tr>
                     );
@@ -742,22 +759,25 @@ export function AdminUsersPage() {
         )}
       </div>
 
-      {/* Role Promotion / Demotion Confirmation Modal */}
+      {/* Role Promotion / Demotion Modal */}
       {roleTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
           onClick={() => setRoleTarget(null)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="role-modal-title"
-            className="max-h-[90dvh] w-full overflow-y-auto rounded-t-xl border border-line bg-card p-5 shadow-lg sm:max-w-md sm:rounded-xl sm:p-6"
+            className="max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border border-line bg-card p-6 shadow-xl sm:max-w-md sm:rounded-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
-              <h3 id="role-modal-title" className="text-base font-semibold text-ink">
-                {roleTarget.nextRole === "ADMIN" ? "Grant Admin Privileges?" : "Remove Admin Role?"}
+              <h3
+                id="role-modal-title"
+                className="font-display text-xl font-normal tracking-tight text-ink"
+              >
+                {roleTarget.nextRole === "ADMIN" ? "Grant admin access" : "Remove admin role"}
               </h3>
               <button
                 type="button"
@@ -765,21 +785,21 @@ export function AdminUsersPage() {
                 aria-label="Close modal"
                 className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
               >
-                <X className="h-4 w-4" aria-hidden="true" />
+                <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               </button>
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-ink-secondary">
-              You are changing <strong className="text-ink">{roleTarget.record.full_name}</strong> (
-              <code className="font-mono text-ink">{roleTarget.record.email}</code>) from{" "}
-              <strong className="text-ink">{roleTarget.record.role}</strong> to{" "}
-              <strong className="text-ink">{roleTarget.nextRole}</strong>. Their active session will
-              be revoked immediately so they sign back in with updated permissions.
+            <p className="mt-2.5 text-xs leading-relaxed text-ink-secondary">
+              Changing <strong className="font-medium text-ink">{roleTarget.record.full_name}</strong>{" "}
+              (<code className="font-mono text-ink">{roleTarget.record.email}</code>) from{" "}
+              <strong className="font-medium text-ink">{roleTarget.record.role}</strong> to{" "}
+              <strong className="font-medium text-ink">{roleTarget.nextRole}</strong> revokes their
+              active session immediately.
             </p>
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 onClick={() => setRoleTarget(null)}
-                className="min-h-11 rounded-lg border border-control bg-card px-4 py-2 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-subtle sm:min-h-10"
+                className="min-h-11 rounded-lg border border-control bg-card px-4 py-2 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle sm:min-h-10"
               >
                 Cancel
               </button>
@@ -792,7 +812,7 @@ export function AdminUsersPage() {
                     role: roleTarget.nextRole,
                   })
                 }
-                className="min-h-11 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60 sm:min-h-10"
+                className="min-h-11 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60 sm:min-h-10"
               >
                 {roleMutation.isPending ? "Updating..." : `Confirm ${roleTarget.nextRole}`}
               </button>
@@ -801,23 +821,26 @@ export function AdminUsersPage() {
         </div>
       )}
 
-      {/* Admin Reset User/Agency Password Modal */}
+      {/* Password Reset Modal */}
       {passwordTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
           onClick={() => setPasswordTarget(null)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="reset-password-modal-title"
-            className="max-h-[90dvh] w-full overflow-y-auto rounded-t-xl border border-line bg-card p-5 shadow-lg sm:max-w-md sm:rounded-xl sm:p-6"
+            className="max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border border-line bg-card p-6 shadow-xl sm:max-w-md sm:rounded-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
+            <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
               <div className="min-w-0">
-                <h3 id="reset-password-modal-title" className="text-base font-semibold text-ink">
-                  Reset Account Password
+                <h3
+                  id="reset-password-modal-title"
+                  className="font-display text-xl font-normal tracking-tight text-ink"
+                >
+                  Reset password
                 </h3>
                 <p className="mt-0.5 truncate font-mono text-xs text-ink-muted">
                   {passwordTarget.email}
@@ -829,7 +852,7 @@ export function AdminUsersPage() {
                 aria-label="Close modal"
                 className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
               >
-                <X className="h-4 w-4" aria-hidden="true" />
+                <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               </button>
             </div>
 
@@ -838,9 +861,9 @@ export function AdminUsersPage() {
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="admin-reset-password"
-                    className="text-xs font-semibold text-ink-secondary"
+                    className="text-xs font-medium text-ink-secondary"
                   >
-                    New Password
+                    New password
                   </label>
                   <button
                     type="button"
@@ -848,9 +871,9 @@ export function AdminUsersPage() {
                       setNewPassword(generateStrongPassword());
                       setCopiedPwd(false);
                     }}
-                    className="text-xs font-semibold text-accent-link hover:underline"
+                    className="text-xs font-medium text-accent-link hover:underline"
                   >
-                    Generate Strong Password
+                    Generate strong password
                   </button>
                 </div>
 
@@ -869,26 +892,27 @@ export function AdminUsersPage() {
                     type="button"
                     disabled={!newPassword}
                     onClick={handleCopyPassword}
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-control bg-card px-3 py-2 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-subtle disabled:opacity-40 sm:min-h-10"
+                    className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-control bg-card px-3 py-2 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle disabled:opacity-40 sm:min-h-10"
                   >
                     {copiedPwd ? (
                       <>
                         <Check
                           className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-300"
+                          strokeWidth={1.5}
                           aria-hidden="true"
                         />
                         <span>Copied</span>
                       </>
                     ) : (
                       <>
-                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                         <span>Copy</span>
                       </>
                     )}
                   </button>
                 </div>
                 <p className="mt-1.5 text-xs text-ink-muted">
-                  Saving immediately signs out {passwordTarget.full_name} from all active devices.
+                  Signs {passwordTarget.full_name} out from active sessions immediately.
                 </p>
               </div>
 
@@ -896,16 +920,16 @@ export function AdminUsersPage() {
                 <button
                   type="button"
                   onClick={() => setPasswordTarget(null)}
-                  className="min-h-11 rounded-lg border border-control bg-card px-4 py-2 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-subtle sm:min-h-10"
+                  className="min-h-11 rounded-lg border border-control bg-card px-4 py-2 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle sm:min-h-10"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={resetPasswordMutation.isPending || newPassword.length < 8}
-                  className="min-h-11 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60 sm:min-h-10"
+                  className="min-h-11 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60 sm:min-h-10"
                 >
-                  {resetPasswordMutation.isPending ? "Saving..." : "Set New Password"}
+                  {resetPasswordMutation.isPending ? "Saving..." : "Set password"}
                 </button>
               </div>
             </form>

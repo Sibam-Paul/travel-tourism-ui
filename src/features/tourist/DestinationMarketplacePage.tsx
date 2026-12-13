@@ -2,16 +2,7 @@
 import { useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Building2,
-  Calendar,
-  Check,
-  Clock,
-  MapPin,
-  Star,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Star } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
 import { resolveDestinationImage } from "@/lib/destinationImages";
 import { formatINR } from "@/lib/formatters";
@@ -46,9 +37,26 @@ const MONTHS = [
 
 function formatTimelineRange(months: string[]): string {
   if (!months.length) return "Flexible dates";
+  if (months.length === 1) return months[0];
+
   const short = months.map((m) => m.slice(0, 3));
-  if (short.length <= 4) return short.join(", ");
-  return `${short[0]} – ${short[short.length - 1]} (${short.length} mos)`;
+  const indices = months
+    .map((m) => MONTHS.findIndex((cal) => cal.toLowerCase() === m.toLowerCase()))
+    .filter((idx) => idx !== -1);
+
+  if (indices.length === months.length && indices.length >= 2) {
+    let contiguousSteps = 0;
+    for (let i = 1; i < indices.length; i++) {
+      if ((indices[i - 1] + 1) % 12 === indices[i]) {
+        contiguousSteps += 1;
+      }
+    }
+    if (contiguousSteps === indices.length - 1) {
+      return `${short[0]} – ${short[short.length - 1]} (${months.length} mos)`;
+    }
+  }
+
+  return short.join(", ");
 }
 
 export function DestinationMarketplacePage() {
@@ -80,7 +88,6 @@ export function DestinationMarketplacePage() {
   const destination = data?.destination;
   const packages = useMemo(() => data?.packages ?? [], [data?.packages]);
 
-  // Group plans by agency so tourists compare operators and their seasonal timelines cleanly
   const agencyGroups = useMemo<AgencyGroup[]>(() => {
     const map = new Map<number, AgencyGroup>();
     for (const pkg of packages) {
@@ -102,12 +109,12 @@ export function DestinationMarketplacePage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-5">
-        <div className="h-56 animate-pulse rounded-xl bg-subtle" />
-        <div className="h-14 animate-pulse rounded-xl bg-subtle" />
+      <div className="space-y-6">
+        <div className="h-64 rounded-2xl border border-line bg-subtle" />
+        <div className="h-12 rounded-xl border border-line bg-subtle" />
         <div className="space-y-4">
-          <div className="h-64 animate-pulse rounded-xl bg-subtle" />
-          <div className="h-64 animate-pulse rounded-xl bg-subtle" />
+          <div className="h-64 rounded-2xl border border-line bg-subtle" />
+          <div className="h-64 rounded-2xl border border-line bg-subtle" />
         </div>
       </div>
     );
@@ -118,14 +125,14 @@ export function DestinationMarketplacePage() {
       <div className="space-y-4">
         <Link
           to="/explore"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent-link hover:underline"
+          className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-accent-link hover:underline"
         >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          All Destinations
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+          <span>Explore destinations</span>
         </Link>
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-700/60 dark:bg-[#2B1A19] dark:text-red-300"
+          className="rounded-xl border border-red-700/25 bg-red-50/80 p-4 text-sm text-red-800 dark:border-red-400/25 dark:bg-[#291B1A] dark:text-red-300"
         >
           {extractApiError(error, "Could not load destination agencies.")}
         </div>
@@ -137,40 +144,43 @@ export function DestinationMarketplacePage() {
   const hasFilters = Boolean(month || food || budget || minDays !== "5");
 
   return (
-    <div className="space-y-6">
+    <div className="animate-editorial-enter space-y-8">
       <Link
         to="/explore"
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent-link hover:underline"
+        className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-ink-secondary transition-colors duration-150 hover:text-ink"
       >
-        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-        Back to Explore Destinations
+        <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+        <span>All destinations</span>
       </Link>
 
-      {/* Destination Visual Hero Banner */}
-      <section className="overflow-hidden rounded-xl border border-line bg-card">
+      {/* Editorial Destination Plate */}
+      <section className="overflow-hidden rounded-2xl border border-line bg-card">
         <div className="grid grid-cols-1 lg:grid-cols-12">
-          <div className="relative aspect-[16/10] w-full overflow-hidden bg-subtle lg:col-span-5 lg:aspect-auto lg:min-h-[260px]">
+          <div className="relative aspect-[16/10] w-full overflow-hidden bg-subtle lg:col-span-5 lg:aspect-auto lg:min-h-72">
             <img
               src={heroImage}
               alt={`${destination.name}, ${destination.state}`}
               className="h-full w-full object-cover"
             />
-            <span className="absolute left-3.5 top-3.5 inline-flex items-center gap-1 rounded-lg bg-black/75 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-xs">
-              <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+            <div
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#141311]/75 via-[#141311]/20 to-transparent"
+              aria-hidden="true"
+            />
+            <span className="absolute bottom-3.5 left-5 text-xs font-medium text-[#EFE9DE]">
               {destination.state}
             </span>
           </div>
 
-          <div className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-7">
+          <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-7">
             <div>
-              <p className="text-xs font-medium text-ink-muted">
-                Best travel window: <span className="text-ink-secondary">{destination.best_season}</span>
+              <p className="text-xs text-ink-muted">
+                Best travel window: {destination.best_season}
               </p>
-              <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+              <h1 className="mt-1.5 font-display text-3xl font-normal tracking-tight text-ink sm:text-4xl">
                 {destination.name}
               </h1>
               {destination.tagline && (
-                <p className="mt-1.5 text-sm font-medium text-ink-secondary">
+                <p className="mt-2 text-sm font-medium text-ink-secondary">
                   {destination.tagline}
                 </p>
               )}
@@ -181,22 +191,22 @@ export function DestinationMarketplacePage() {
               )}
             </div>
 
-            <div className="mt-5 grid grid-cols-3 gap-4 border-t border-line pt-4">
+            <div className="mt-6 grid grid-cols-3 gap-4 border-t border-line pt-5">
               <div>
-                <p className="text-xs text-ink-muted">Agencies Operating</p>
-                <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink">
+                <p className="text-xs text-ink-muted">Agencies</p>
+                <p className="mt-1 font-mono text-xl font-medium tabular-nums text-ink">
                   {agencyGroups.length}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-ink-muted">Seasonal Plans</p>
-                <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-ink">
+                <p className="text-xs text-ink-muted">Seasonal plans</p>
+                <p className="mt-1 font-mono text-xl font-medium tabular-nums text-ink">
                   {packages.length}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-ink-muted">Starting Per Person</p>
-                <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-accent-link">
+                <p className="text-xs text-ink-muted">Starting rate</p>
+                <p className="mt-1 font-mono text-xl font-medium tabular-nums text-accent-link">
                   {formatINR(destination.min_price)}
                 </p>
               </div>
@@ -205,15 +215,15 @@ export function DestinationMarketplacePage() {
         </div>
       </section>
 
-      {/* Agency & Plan Filter Bar */}
-      <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-line bg-card p-3.5 sm:grid-cols-2 lg:grid-cols-5">
+      {/* Filter Strip */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
         <select
           value={month}
           onChange={(e) => setMonth(e.target.value)}
           aria-label="Filter by travel month"
-          className="min-h-10 rounded-lg border border-control bg-input px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
+          className="min-h-11 rounded-lg border border-line bg-input py-2 pl-3 pr-9 text-xs text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none lg:min-h-10"
         >
-          <option value="">All Departure Months</option>
+          <option value="">All months</option>
           {MONTHS.map((m) => (
             <option key={m} value={m}>
               Month: {m}
@@ -225,21 +235,21 @@ export function DestinationMarketplacePage() {
           value={food}
           onChange={(e) => setFood(e.target.value)}
           aria-label="Filter by meal option"
-          className="min-h-10 rounded-lg border border-control bg-input px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
+          className="min-h-11 rounded-lg border border-line bg-input py-2 pl-3 pr-9 text-xs text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none lg:min-h-10"
         >
-          <option value="">All Meal Types</option>
+          <option value="">All meal types</option>
           <option value="VEG">Pure Veg</option>
           <option value="NON_VEG">Non-Veg</option>
-          <option value="BOTH">Veg &amp; Non-Veg (Both)</option>
+          <option value="BOTH">Veg &amp; Non-Veg</option>
         </select>
 
         <select
           value={budget}
           onChange={(e) => setBudget(e.target.value)}
           aria-label="Filter by per-person budget"
-          className="min-h-10 rounded-lg border border-control bg-input px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
+          className="min-h-11 rounded-lg border border-line bg-input py-2 pl-3 pr-9 text-xs text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none lg:min-h-10"
         >
-          <option value="">Any Budget</option>
+          <option value="">Any budget</option>
           <option value="affordable">Under ₹30,000</option>
           <option value="mid">₹30,000 – ₹45,000</option>
           <option value="premium">Above ₹45,000</option>
@@ -249,9 +259,9 @@ export function DestinationMarketplacePage() {
           value={minDays}
           onChange={(e) => setMinDays(e.target.value)}
           aria-label="Minimum duration"
-          className="min-h-10 rounded-lg border border-control bg-input px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
+          className="min-h-11 rounded-lg border border-line bg-input py-2 pl-3 pr-9 text-xs text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none lg:min-h-10"
         >
-          <option value="5">5+ Days (All)</option>
+          <option value="5">5+ Days</option>
           <option value="6">6+ Days</option>
           <option value="7">7+ Days</option>
         </select>
@@ -260,20 +270,20 @@ export function DestinationMarketplacePage() {
           value={sort}
           onChange={(e) => setSort(e.target.value)}
           aria-label="Sort agency plans"
-          className="min-h-10 rounded-lg border border-control bg-input px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
+          className="min-h-11 rounded-lg border border-line bg-input py-2 pl-3 pr-9 text-xs text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none sm:col-span-2 lg:col-span-1 lg:min-h-10"
         >
-          <option value="price_asc">Price: Low to High</option>
-          <option value="price_desc">Price: High to Low</option>
-          <option value="rating_desc">Agency Rating: High to Low</option>
-          <option value="days_asc">Duration: Shortest First</option>
-          <option value="days_desc">Duration: Longest First</option>
+          <option value="price_asc">Price: Low to high</option>
+          <option value="price_desc">Price: High to low</option>
+          <option value="rating_desc">Rating: High to low</option>
+          <option value="days_asc">Duration: Shortest first</option>
+          <option value="days_desc">Duration: Longest first</option>
         </select>
       </div>
 
-      {/* Agency-First Comparison Layout */}
+      {/* Agency Comparison Dossiers */}
       {agencyGroups.length === 0 ? (
-        <div className="rounded-xl border border-line bg-card p-10 text-center">
-          <p className="text-sm font-semibold text-ink">
+        <div className="rounded-2xl border border-line bg-card p-10 text-center">
+          <p className="font-display text-xl font-normal text-ink">
             No agency itineraries match these filters for {destination.name}
           </p>
           {hasFilters && (
@@ -285,94 +295,91 @@ export function DestinationMarketplacePage() {
                 setBudget("");
                 setMinDays("5");
               }}
-              className="mt-3 inline-flex min-h-10 items-center justify-center rounded-lg border border-control bg-card px-4 text-xs font-semibold text-ink hover:bg-subtle"
+              className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg border border-control bg-card px-4 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
             >
-              Reset Filters
+              Reset filters
             </button>
           )}
         </div>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {agencyGroups.map(({ agency, plans }) => (
             <article
               key={agency.id}
-              className="overflow-hidden rounded-xl border border-line bg-card"
+              className="overflow-hidden rounded-2xl border border-line bg-card"
             >
-              {/* Agency Operator Header Strip */}
-              <div className="flex flex-col justify-between gap-3 border-b border-line bg-subtle px-5 py-4 sm:flex-row sm:items-center">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-card text-accent-link">
-                    <Building2 className="h-5 w-5" aria-hidden="true" />
+              {/* Operator Header */}
+              <div className="flex flex-col justify-between gap-2 border-b border-line bg-subtle/60 px-5 py-4 sm:flex-row sm:items-center sm:px-6">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-2.5">
+                    <h2 className="text-base font-medium text-ink">{agency.name}</h2>
+                    {agency.rating && (
+                      <span className="inline-flex items-center gap-1 font-mono text-xs tabular-nums text-ink-secondary">
+                        <Star
+                          className="h-3.5 w-3.5 fill-amber-500 text-amber-600 dark:fill-amber-400 dark:text-amber-300"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
+                        {agency.rating}
+                      </span>
+                    )}
                   </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base font-semibold text-ink">{agency.name}</h2>
-                      {agency.rating && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-amber-900 dark:border-amber-700/60 dark:bg-[#2A2316] dark:text-amber-300">
-                          <Star
-                            className="h-3 w-3 fill-amber-500 text-amber-600 dark:text-amber-300"
-                            aria-hidden="true"
-                          />
-                          {agency.rating}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 text-xs text-ink-secondary">
-                      {agency.years_operating
-                        ? `${agency.years_operating} years operating`
-                        : "Verified partner"}
-                      {" · "}
-                      <span className="font-mono text-ink-muted">{agency.phone}</span>
-                    </p>
-                  </div>
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    {agency.years_operating
+                      ? `${agency.years_operating} years operating`
+                      : "Verified partner"}
+                    {" · "}
+                    <span className="font-mono tabular-nums">{agency.phone}</span>
+                  </p>
                 </div>
 
-                <span className="inline-flex w-fit items-center rounded-full border border-line bg-card px-3 py-1 font-mono text-xs font-medium tabular-nums text-ink-secondary">
+                <span className="font-mono text-xs tabular-nums text-ink-secondary">
                   {plans.length}{" "}
-                  {plans.length === 1 ? "seasonal itinerary" : "seasonal timelines"}
+                  {plans.length === 1 ? "seasonal plan" : "seasonal timelines"}
                 </span>
               </div>
 
-              {/* Operator's Distinct Plans (Horizontal rows on desktop, stacked on mobile) */}
+              {/* Operator Seasonal Itineraries */}
               <div className="divide-y divide-line">
                 {plans.map((pkg) => (
                   <div
                     key={pkg.id}
-                    className="grid grid-cols-1 gap-5 p-5 lg:grid-cols-12 lg:items-center"
+                    className="grid grid-cols-1 gap-6 p-5 sm:p-6 lg:grid-cols-12 lg:items-center"
                   >
-                    {/* Plan Overview, Timeline, Stays & Highlights */}
                     <div className="space-y-3 lg:col-span-8">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-md border border-line bg-subtle px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-ink">
-                          <Clock className="h-3.5 w-3.5 text-accent-link" aria-hidden="true" />
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+                        <span className="font-mono font-medium tabular-nums text-ink">
                           {pkg.days}D / {pkg.nights}N
                         </span>
-                        <span className="inline-flex items-center gap-1.5 rounded-md border border-line bg-subtle px-2.5 py-1 text-xs font-medium text-ink-secondary">
-                          <Calendar className="h-3.5 w-3.5 text-accent-link" aria-hidden="true" />
+                        <span className="text-ink-muted" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="font-mono font-medium tabular-nums text-ink-secondary">
                           {formatTimelineRange(pkg.available_months)}
                         </span>
                         <FoodBadge value={pkg.food_options} />
                       </div>
 
                       <div>
-                        <h3 className="text-lg font-semibold text-ink">{pkg.title}</h3>
+                        <h3 className="font-display text-xl font-normal tracking-tight text-ink sm:text-2xl">
+                          {pkg.title}
+                        </h3>
                         {pkg.inns_summary && (
-                          <p className="mt-1 text-xs text-ink-secondary">
-                            <span className="font-semibold text-ink">Stays:</span>{" "}
-                            {pkg.inns_summary}
+                          <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+                            <span className="font-medium text-ink">Stays:</span> {pkg.inns_summary}
                           </p>
                         )}
                       </div>
 
                       {pkg.highlights.length > 0 && (
-                        <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                        <ul className="grid grid-cols-1 gap-x-6 gap-y-1.5 pt-0.5 sm:grid-cols-2">
                           {pkg.highlights.slice(0, 4).map((item, idx) => (
                             <li
                               key={idx}
                               className="flex items-start gap-2 text-xs leading-relaxed text-ink-secondary"
                             >
-                              <Check
-                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700 dark:text-emerald-300"
+                              <span
+                                className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-ink-muted"
                                 aria-hidden="true"
                               />
                               <span>{item}</span>
@@ -380,28 +387,16 @@ export function DestinationMarketplacePage() {
                           ))}
                         </ul>
                       )}
-
-                      {/* Exact Month Pills */}
-                      <div className="flex flex-wrap gap-1 pt-0.5">
-                        {pkg.available_months.map((m) => (
-                          <span
-                            key={m}
-                            className="rounded border border-line bg-canvas px-2 py-0.5 text-[11px] font-medium text-ink-muted"
-                          >
-                            {m.slice(0, 3)}
-                          </span>
-                        ))}
-                      </div>
                     </div>
 
-                    {/* Right Column: Pricing + Book CTA */}
+                    {/* Price & CTA Block */}
                     <div className="flex flex-row items-center justify-between gap-4 border-t border-line pt-4 lg:col-span-4 lg:flex-col lg:items-end lg:justify-center lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
                       <div className="lg:text-right">
                         <p className="text-xs text-ink-muted">Per person</p>
-                        <p className="mt-0.5 font-mono text-2xl font-semibold tabular-nums text-ink">
+                        <p className="mt-0.5 font-mono text-2xl font-medium tabular-nums text-ink">
                           {formatINR(pkg.base_price_per_person)}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-ink-muted">
+                        <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-muted">
                           + 5% GST
                           {pkg.food_options !== "VEG" &&
                           Number(pkg.non_veg_surcharge_per_person) > 0
@@ -411,11 +406,15 @@ export function DestinationMarketplacePage() {
                       </div>
 
                       <Link
-                        to={`/packages/${pkg.id}`}
-                        className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-accent-ink transition-colors duration-150 hover:bg-accent-hover lg:w-full"
+                        to={
+                          month
+                            ? `/packages/${pkg.id}?month=${encodeURIComponent(month)}`
+                            : `/packages/${pkg.id}`
+                        }
+                        className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover lg:min-h-10 lg:w-full"
                       >
-                        <span>View Itinerary &amp; Book</span>
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>View itinerary &amp; book</span>
+                        <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                       </Link>
                     </div>
                   </div>

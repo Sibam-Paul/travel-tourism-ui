@@ -114,6 +114,7 @@ export interface GPayInstructions {
 
 export interface BookingPaymentSummary {
   payment_state: BookingPaymentState;
+  can_submit_payment?: boolean;
   total_amount: string;
   verified_paid_amount: string;
   pending_verification_amount: string;

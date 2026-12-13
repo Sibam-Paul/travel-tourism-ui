@@ -343,6 +343,12 @@ export function MyTravelPlansPage() {
               (booking.status === "CONFIRMED" || booking.status === "PENDING_PAYMENT");
             const paySummary = booking.payment_summary;
             const submittableBalance = Number(paySummary?.submittable_balance ?? 0);
+            const remainingBalance = Number(paySummary?.remaining_balance ?? 0);
+            const canSubmitPayment =
+              paySummary?.can_submit_payment ??
+              (submittableBalance > 0 &&
+                booking.status !== "CANCELLED" &&
+                booking.status !== "COMPLETED");
             const verifiedPaid = Number(paySummary?.verified_paid_amount ?? 0);
             const pendingAmt = Number(paySummary?.pending_verification_amount ?? 0);
             const rejectedPayment = (booking.payments ?? []).find((p) => p.status === "REJECTED");
@@ -380,34 +386,42 @@ export function MyTravelPlansPage() {
                     {/* Live 3-stage Trip Progress (once confirmed) */}
                     <TripProgressTrack booking={booking} />
 
-                    {/* Payment Settlement Strip (for PENDING_PAYMENT or multi-installment history) */}
-                    {booking.status === "PENDING_PAYMENT" && paySummary && (
-                      <div className="space-y-2 rounded-xl border border-amber-700/20 bg-amber-50/55 p-3.5 text-xs dark:border-amber-400/20 dark:bg-[#2A2316]/60">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-medium text-ink">
-                            {paySummary.payment_state === "AWAITING_VERIFICATION"
-                              ? "Payment submitted — awaiting agency verification"
-                              : paySummary.payment_state === "PARTIALLY_PAID"
-                                ? "Split payment in progress"
-                                : "Google Pay transfer required to confirm trip"}
-                          </span>
-                          <span className="font-mono tabular-nums text-ink-secondary">
-                            Paid {formatINR(verifiedPaid)} / {formatINR(booking.total_amount)}
-                          </span>
+                    {/* Payment Settlement Strip (stays visible until balance is paid in full) */}
+                    {booking.status !== "CANCELLED" &&
+                      paySummary &&
+                      (remainingBalance > 0 || pendingAmt > 0) && (
+                        <div className="space-y-2 rounded-xl border border-amber-700/20 bg-amber-50/55 p-3.5 text-xs dark:border-amber-400/20 dark:bg-[#2A2316]/60">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-medium text-ink">
+                              {booking.status === "PENDING_PAYMENT"
+                                ? paySummary.payment_state === "AWAITING_VERIFICATION"
+                                  ? "Initial payment submitted — awaiting agency verification"
+                                  : "Pay any amount via Google Pay to confirm your booking"
+                                : pendingAmt > 0 && submittableBalance <= 0
+                                  ? "Final balance submitted — awaiting agency verification"
+                                  : "Remaining balance due before trip completion"}
+                            </span>
+                            <span className="font-mono tabular-nums text-ink-secondary">
+                              Paid {formatINR(verifiedPaid)} / {formatINR(booking.total_amount)}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
+                            <span className="font-medium text-accent-link">
+                              Due: {formatINR(remainingBalance)}
+                            </span>
+                            {pendingAmt > 0 && (
+                              <span className="text-amber-900 dark:text-amber-200">
+                                {formatINR(pendingAmt)} under verification
+                              </span>
+                            )}
+                          </div>
+                          {rejectedPayment && rejectedPayment.rejection_reason && (
+                            <p className="text-red-700 dark:text-red-300">
+                              Previous UTR rejected: {rejectedPayment.rejection_reason}
+                            </p>
+                          )}
                         </div>
-                        {pendingAmt > 0 && (
-                          <p className="font-mono text-[11px] tabular-nums text-amber-900 dark:text-amber-200">
-                            {formatINR(pendingAmt)} under verification by{" "}
-                            {booking.agency_name_snapshot}
-                          </p>
-                        )}
-                        {rejectedPayment && rejectedPayment.rejection_reason && (
-                          <p className="text-red-700 dark:text-red-300">
-                            Previous UTR rejected: {rejectedPayment.rejection_reason}
-                          </p>
-                        )}
-                      </div>
-                    )}
+                      )}
 
                     <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-ink-secondary">
                       <span>
@@ -445,14 +459,28 @@ export function MyTravelPlansPage() {
                   <div className="flex flex-col justify-between border-t border-line pt-4 lg:w-64 lg:shrink-0 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
                     <div className="space-y-1 text-xs text-ink-secondary">
                       <p className="text-ink-muted">
-                        {booking.status === "PENDING_PAYMENT" ? "Total payable" : "Total paid"}
+                        {remainingBalance > 0 && booking.status !== "CANCELLED"
+                          ? "Total trip value"
+                          : "Total paid"}
                       </p>
                       <p className="font-mono text-2xl font-medium tabular-nums text-ink">
                         {formatINR(booking.total_amount)}
                       </p>
-                      <p className="font-mono tabular-nums text-ink-muted">
-                        {formatINR(booking.subtotal_amount)} + GST {formatINR(booking.tax_amount)}
-                      </p>
+                      {remainingBalance > 0 && booking.status !== "CANCELLED" ? (
+                        <p className="font-mono tabular-nums">
+                          <span className="text-emerald-700 dark:text-emerald-300">
+                            Paid {formatINR(verifiedPaid)}
+                          </span>
+                          {" · "}
+                          <span className="font-medium text-accent-link">
+                            Due {formatINR(remainingBalance)}
+                          </span>
+                        </p>
+                      ) : (
+                        <p className="font-mono tabular-nums text-ink-muted">
+                          {formatINR(booking.subtotal_amount)} + GST {formatINR(booking.tax_amount)}
+                        </p>
+                      )}
                       {paySummary?.latest_receipt_number && (
                         <p className="pt-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
                           Receipt {paySummary.latest_receipt_number}
@@ -461,8 +489,8 @@ export function MyTravelPlansPage() {
                     </div>
 
                     <div className="mt-4 flex flex-col gap-2">
-                      {/* Pay / Continue Split Payment CTA */}
-                      {booking.status === "PENDING_PAYMENT" && submittableBalance > 0 && (
+                      {/* Pay / Continue Balance Payment CTA */}
+                      {canSubmitPayment && (
                         <button
                           type="button"
                           onClick={() => setPayModalBooking(booking)}
@@ -471,23 +499,21 @@ export function MyTravelPlansPage() {
                           <Smartphone className="h-3.5 w-3.5" strokeWidth={1.5} />
                           <span>
                             {verifiedPaid > 0 || pendingAmt > 0
-                              ? `Pay remaining (${formatINR(submittableBalance)})`
+                              ? `Pay balance (${formatINR(submittableBalance)} left)`
                               : "Pay via Google Pay"}
                           </span>
                         </button>
                       )}
 
-                      {booking.status === "PENDING_PAYMENT" &&
-                        submittableBalance === 0 &&
-                        pendingAmt > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setPayModalBooking(booking)}
-                            className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-amber-700/25 bg-amber-50/70 px-3 py-2 text-xs font-medium text-amber-900 transition-colors duration-150 hover:bg-amber-100/70 dark:border-amber-400/25 dark:bg-[#2A2316] dark:text-amber-200"
-                          >
-                            <span>View submitted UTRs</span>
-                          </button>
-                        )}
+                      {!canSubmitPayment && pendingAmt > 0 && booking.status !== "CANCELLED" && (
+                        <button
+                          type="button"
+                          onClick={() => setPayModalBooking(booking)}
+                          className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-amber-700/25 bg-amber-50/70 px-3 py-2 text-xs font-medium text-amber-900 transition-colors duration-150 hover:bg-amber-100/70 dark:border-amber-400/25 dark:bg-[#2A2316] dark:text-amber-200"
+                        >
+                          <span>View submitted UTRs</span>
+                        </button>
+                      )}
 
                       {/* Official Printable Receipt CTA */}
                       {paySummary?.receipt_ready && (

@@ -20,6 +20,7 @@ import type { Booking, PaymentRecord } from "@/types";
 interface GPayPaymentModalProps {
   open: boolean;
   booking: Booking | null;
+  initialAmount?: string;
   onClose: () => void;
   onBookingUpdated?: (updated: Booking) => void;
   onViewReceipt?: (bookingId: number) => void;
@@ -43,6 +44,7 @@ function buildClientUpiUri(
 export function GPayPaymentModal({
   open,
   booking,
+  initialAmount,
   onClose,
   onBookingUpdated,
   onViewReceipt,
@@ -51,8 +53,9 @@ export function GPayPaymentModal({
 
   return (
     <GPayPaymentModalContent
-      key={booking.id}
+      key={`${booking.id}-${initialAmount ?? ""}`}
       initialBooking={booking}
+      initialAmount={initialAmount}
       onClose={onClose}
       onBookingUpdated={onBookingUpdated}
       onViewReceipt={onViewReceipt}
@@ -62,11 +65,13 @@ export function GPayPaymentModal({
 
 function GPayPaymentModalContent({
   initialBooking,
+  initialAmount,
   onClose,
   onBookingUpdated,
   onViewReceipt,
 }: {
   initialBooking: Booking;
+  initialAmount?: string;
   onClose: () => void;
   onBookingUpdated?: (updated: Booking) => void;
   onViewReceipt?: (bookingId: number) => void;
@@ -74,12 +79,20 @@ function GPayPaymentModalContent({
   const queryClient = useQueryClient();
 
   const [activeBooking, setActiveBooking] = useState<Booking>(initialBooking);
-  const [amountInr, setAmountInr] = useState(
-    () =>
-      initialBooking.payment_summary?.gpay_instructions?.suggested_amount ||
-      initialBooking.payment_summary?.submittable_balance ||
-      initialBooking.total_amount
-  );
+  const [amountInr, setAmountInr] = useState(() => {
+    const summary = initialBooking.payment_summary;
+    const submittable = Number(
+      summary?.submittable_balance ?? initialBooking.total_amount ?? 0
+    );
+    const parsedInitial = initialAmount ? Number(initialAmount) : NaN;
+    return Number.isFinite(parsedInitial) &&
+      parsedInitial >= 1 &&
+      parsedInitial <= submittable + 0.001
+      ? parsedInitial.toFixed(2)
+      : summary?.gpay_instructions?.suggested_amount ||
+          summary?.submittable_balance ||
+          initialBooking.total_amount;
+  });
   const [senderPhone, setSenderPhone] = useState(
     () => initialBooking.payments?.[0]?.sender_phone || ""
   );
@@ -566,6 +579,14 @@ function GPayPaymentModalContent({
                         Full balance ({formatINR(submittableBalance)})
                       </button>
                     </div>
+                    {Number(amountInr) > 0 && Number(amountInr) <= submittableBalance + 0.001 && (
+                      <p className="font-mono text-[11px] tabular-nums text-ink-secondary">
+                        After this transfer → remaining due:{" "}
+                        <span className="font-medium text-ink">
+                          {formatINR(Math.max(0, submittableBalance - Number(amountInr)))}
+                        </span>
+                      </p>
+                    )}
                   </div>
 
                   <div className="space-y-1.5">

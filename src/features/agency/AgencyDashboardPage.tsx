@@ -65,6 +65,7 @@ interface AgencyDashboardResponse {
     pending_payment_bookings?: number;
     awaiting_verification_count?: number;
     awaiting_verification_amount?: string;
+    pending_dues_amount?: string;
     total_travelers: number;
     veg_travelers: number;
     non_veg_travelers: number;
@@ -456,17 +457,21 @@ export function AgencyDashboardPage() {
         </div>
 
         <div className="bg-card p-5">
-          <p className="text-xs text-ink-muted">Confirmed revenue</p>
+          <p className="text-xs text-ink-muted">Collected revenue</p>
           <p className="mt-2 truncate font-mono text-3xl font-medium tabular-nums text-ink">
             {formatINR(kpis?.confirmed_revenue)}
           </p>
           <p className="mt-1 font-mono text-xs tabular-nums text-ink-secondary">
-            {(kpis?.awaiting_verification_count ?? 0) > 0 ? (
+            {Number(kpis?.pending_dues_amount ?? 0) > 0 ? (
+              <span className="text-accent-link">
+                {formatINR(kpis?.pending_dues_amount)} dues pending
+              </span>
+            ) : (kpis?.awaiting_verification_count ?? 0) > 0 ? (
               <span className="text-amber-800 dark:text-amber-300">
                 +{formatINR(kpis?.awaiting_verification_amount)} awaiting review
               </span>
             ) : (
-              "Inclusive of 5% GST"
+              "Verified GPay cash collected"
             )}
           </p>
         </div>
@@ -1134,7 +1139,8 @@ export function AgencyDashboardPage() {
             {activeDrawerBooking.status === "PENDING_PAYMENT" && (
               <div className="mt-6 space-y-2.5 border-t border-line pt-4">
                 <p className="text-center text-xs text-ink-secondary">
-                  Verify full payment above to confirm this booking and unlock trip check-in.
+                  Verify the guest&apos;s initial GPay payment above to confirm seats. Remaining
+                  dues stay tracked until paid in full.
                 </p>
                 {confirmAction !== "CANCEL" ? (
                   <button
@@ -1266,9 +1272,25 @@ export function AgencyDashboardPage() {
 
             {/* Footer: ONGOING -> COMPLETED */}
             {activeDrawerBooking.status === "ONGOING" && (
-              <div className="mt-6 border-t border-line pt-4">
-                {activeDrawerBooking.is_early_completion &&
-                confirmAction !== "EARLY_COMPLETE" ? (
+              <div className="mt-6 space-y-2 border-t border-line pt-4">
+                {Number(drawerPaySummary?.remaining_balance ?? 0) > 0 ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled
+                      className="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink opacity-45"
+                    >
+                      <Lock className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                      <span>
+                        {formatINR(drawerPaySummary?.remaining_balance)} due before completing
+                      </span>
+                    </button>
+                    <p className="text-center text-[11px] text-ink-muted">
+                      Verify the guest&apos;s remaining GPay balance above to close this trip.
+                    </p>
+                  </>
+                ) : activeDrawerBooking.is_early_completion &&
+                  confirmAction !== "EARLY_COMPLETE" ? (
                   <button
                     type="button"
                     disabled={statusMutation.isPending}

@@ -88,6 +88,7 @@ export function PackageDetailPage() {
   const [idempotencyKey] = useState(() => createUuid());
   const [submitError, setSubmitError] = useState("");
   const [createdBooking, setCreatedBooking] = useState<Booking | null>(null);
+  const [customPayNow, setCustomPayNow] = useState<string | null>(null);
 
   const {
     data: pkg,
@@ -135,6 +136,18 @@ export function PackageDetailPage() {
     pkg && chosenMonthName && pkg.available_months.includes(chosenMonthName)
   );
 
+  const totalPayable = breakdown?.total ?? 0;
+  const payNowInput =
+    customPayNow === null ? (totalPayable ? totalPayable.toFixed(2) : "") : customPayNow;
+  const payNowNumber = Number(payNowInput);
+  const isPayNowValid =
+    Number.isFinite(payNowNumber) &&
+    payNowNumber >= 1 &&
+    payNowNumber <= totalPayable + 0.001;
+  const balanceDueLater = isPayNowValid
+    ? Math.max(0, Number((totalPayable - payNowNumber).toFixed(2)))
+    : 0;
+
   const bookMutation = useMutation({
     mutationFn: async () => {
       const res = await api.post<Booking>("/bookings/", {
@@ -162,6 +175,12 @@ export function PackageDetailPage() {
     if (!isMonthValid && pkg) {
       setSubmitError(
         `This plan operates in ${pkg.available_months.join(", ")}. Pick a departure date in one of those months.`
+      );
+      return;
+    }
+    if (!isPayNowValid) {
+      setSubmitError(
+        `Enter an amount between ₹1 and ${formatINR(totalPayable)} to pay now.`
       );
       return;
     }
@@ -553,6 +572,78 @@ export function PackageDetailPage() {
                 </div>
               )}
 
+              {/* Pay Your Choice Now */}
+              {breakdown && (
+                <div className="space-y-2.5 rounded-xl border border-line bg-card p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="booking-pay-now"
+                      className="text-xs font-medium text-ink"
+                    >
+                      Amount to pay now (₹)
+                    </label>
+                    {customPayNow !== null && (
+                      <button
+                        type="button"
+                        onClick={() => setCustomPayNow(null)}
+                        className="font-mono text-[11px] font-medium text-accent-link hover:underline"
+                      >
+                        Pay full ({formatINR(totalPayable)})
+                      </button>
+                    )}
+                  </div>
+
+                  <input
+                    id="booking-pay-now"
+                    type="number"
+                    min={1}
+                    max={totalPayable}
+                    step="0.01"
+                    value={payNowInput}
+                    onChange={(e) => {
+                      setCustomPayNow(e.target.value);
+                      setSubmitError("");
+                    }}
+                    className="min-h-10 w-full rounded-lg border border-control bg-input px-3 py-2 font-mono text-sm tabular-nums text-ink focus:border-accent focus:outline-none"
+                  />
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: "25%", amt: Math.max(1, Math.round(totalPayable * 0.25)) },
+                      { label: "50%", amt: Math.max(1, Math.round(totalPayable * 0.5)) },
+                      { label: "Full", amt: totalPayable },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          setCustomPayNow(
+                            preset.label === "Full" ? null : preset.amt.toFixed(2)
+                          );
+                          setSubmitError("");
+                        }}
+                        className="rounded-md border border-line bg-subtle px-2.5 py-1 font-mono text-[11px] text-ink-secondary transition-colors duration-150 hover:border-control hover:text-ink"
+                      >
+                        {preset.label} ({formatINR(preset.amt)})
+                      </button>
+                    ))}
+                  </div>
+
+                  {isPayNowValid ? (
+                    <div className="flex items-center justify-between border-t border-line pt-2 text-xs">
+                      <span className="text-ink-muted">Balance due later</span>
+                      <span className="font-mono font-medium tabular-nums text-ink">
+                        {balanceDueLater > 0 ? formatINR(balanceDueLater) : "₹0 (Paid in full)"}
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] font-medium text-red-700 dark:text-red-300">
+                      Enter an amount between ₹1 and {formatINR(totalPayable)}.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {submitError && (
                 <div
                   role="alert"
@@ -564,10 +655,12 @@ export function PackageDetailPage() {
 
               <button
                 type="submit"
-                disabled={bookMutation.isPending || !isMonthValid}
+                disabled={bookMutation.isPending || !isMonthValid || !isPayNowValid}
                 className="min-h-11 w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60"
               >
-                {bookMutation.isPending ? "Creating booking..." : "Proceed to GPay payment"}
+                {bookMutation.isPending
+                  ? "Creating booking..."
+                  : `Book & pay ${formatINR(isPayNowValid ? payNowNumber : totalPayable)} via GPay`}
               </button>
 
               <p className="text-center text-xs text-ink-muted">
@@ -581,6 +674,7 @@ export function PackageDetailPage() {
       <GPayPaymentModal
         open={Boolean(createdBooking)}
         booking={createdBooking}
+        initialAmount={isPayNowValid ? payNowNumber.toFixed(2) : undefined}
         onBookingUpdated={(updated) => setCreatedBooking(updated)}
         onClose={() => {
           const ref = createdBooking?.booking_ref;

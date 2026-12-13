@@ -2,21 +2,33 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertCircle,
   CheckCircle2,
   Download,
+  FileText,
   Lock,
   Mail,
   Phone,
   Play,
   Search,
+  Smartphone,
   Star,
   X,
+  XCircle,
 } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
 import { formatDate, formatINR } from "@/lib/formatters";
 import { FoodBadge } from "@/components/FoodBadge";
 import { AgencyPlansSection } from "@/features/agency/AgencyPlansSection";
-import type { Booking, BookingStatus } from "@/types";
+import { AgencyPaymentsSection } from "@/features/agency/AgencyPaymentsSection";
+import { AgencyPaymentSettingsDrawer } from "@/features/agency/AgencyPaymentSettingsDrawer";
+import { PaymentReceiptModal } from "@/features/tourist/PaymentReceiptModal";
+import type {
+  AgencyPaymentProfile,
+  Booking,
+  BookingStatus,
+  PaymentRecord,
+} from "@/types";
 
 const MONTHS = [
   "",
@@ -42,12 +54,16 @@ interface AgencyDashboardResponse {
     rating: string;
     contact_email: string;
     phone: string;
+    payment_profile?: AgencyPaymentProfile;
   };
   kpis: {
     active_bookings: number;
     upcoming_bookings?: number;
     ongoing_bookings?: number;
     completed_bookings?: number;
+    pending_payment_bookings?: number;
+    awaiting_verification_count?: number;
+    awaiting_verification_amount?: string;
     total_travelers: number;
     veg_travelers: number;
     non_veg_travelers: number;
@@ -87,18 +103,23 @@ export function AgencyDashboardPage() {
   const [statusNote, setStatusNote] = useState("");
   const [confirmAction, setConfirmAction] = useState<"EARLY_COMPLETE" | "CANCEL" | null>(null);
   const [statusError, setStatusError] = useState("");
+  const [paymentSettingsOpen, setPaymentSettingsOpen] = useState(false);
+  const [receiptBookingId, setReceiptBookingId] = useState<number | null>(null);
+  const [drawerRejectPaymentId, setDrawerRejectPaymentId] = useState<number | null>(null);
+  const [drawerRejectReason, setDrawerRejectReason] = useState("");
 
   useEffect(() => {
-    if (!selectedBooking) return;
+    if (!selectedBooking || receiptBookingId || paymentSettingsOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setSelectedBooking(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedBooking]);
+  }, [selectedBooking, receiptBookingId, paymentSettingsOpen]);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["agency-dashboard", month, statusFilter, search],
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       const params: Record<string, string> = {};
       if (month) params.month = month;
@@ -108,6 +129,16 @@ export function AgencyDashboardPage() {
       return res.data;
     },
   });
+
+  const bookings = useMemo(() => data?.bookings ?? [], [data?.bookings]);
+  const kpis = data?.kpis;
+  const agency = data?.agency;
+
+  // Always keep drawer synchronized with the latest query cache after payment verification
+  const activeDrawerBooking = useMemo(() => {
+    if (!selectedBooking) return null;
+    return bookings.find((b) => b.id === selectedBooking.id) ?? selectedBooking;
+  }, [bookings, selectedBooking]);
 
   const statusMutation = useMutation({
     mutationFn: async ({
@@ -139,12 +170,62 @@ export function AgencyDashboardPage() {
     },
   });
 
-  const bookings = useMemo(() => data?.bookings ?? [], [data?.bookings]);
-  const kpis = data?.kpis;
-  const agency = data?.agency;
+  const drawerVerifyPaymentMutation = useMutation({
+    mutationFn: async (paymentId: number) => {
+      const res = await api.patch<{
+        detail: string;
+        payment: PaymentRecord;
+        booking: Booking;
+      }>(`/agency/payments/${paymentId}/verify/`, {});
+      return res.data;
+    },
+    onSuccess: (res) => {
+      setStatusError("");
+      setDrawerRejectPaymentId(null);
+      setDrawerRejectReason("");
+      setSelectedBooking(res.booking);
+      queryClient.invalidateQueries({ queryKey: ["agency-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["agency-payments"] });
+      queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["booking-receipt"] });
+    },
+    onError: (err) => {
+      setStatusError(extractApiError(err, "Could not verify payment installment."));
+    },
+  });
+
+  const drawerRejectPaymentMutation = useMutation({
+    mutationFn: async ({ paymentId, reason }: { paymentId: number; reason: string }) => {
+      const res = await api.patch<{
+        detail: string;
+        payment: PaymentRecord;
+        booking: Booking;
+      }>(`/agency/payments/${paymentId}/reject/`, { reason });
+      return res.data;
+    },
+    onSuccess: (res) => {
+      setStatusError("");
+      setDrawerRejectPaymentId(null);
+      setDrawerRejectReason("");
+      setSelectedBooking(res.booking);
+      queryClient.invalidateQueries({ queryKey: ["agency-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["agency-payments"] });
+      queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
+    },
+    onError: (err) => {
+      setStatusError(extractApiError(err, "Could not reject payment installment."));
+    },
+  });
 
   const filteredTravelerSum = useMemo(
-    () => bookings.reduce((sum, b) => (b.status === "CANCELLED" ? sum : sum + b.num_travelers), 0),
+    () =>
+      bookings.reduce(
+        (sum, b) =>
+          b.status === "CANCELLED" || b.status === "PENDING_PAYMENT"
+            ? sum
+            : sum + b.num_travelers,
+        0
+      ),
     [bookings]
   );
 
@@ -162,6 +243,11 @@ export function AgencyDashboardPage() {
       "Travelers",
       "Food",
       "Total INR",
+      "Verified Paid INR",
+      "Pending Review INR",
+      "Remaining Due INR",
+      "Payment State",
+      "Latest Receipt",
       "Status",
       "Trip Note",
       "Special Requests",
@@ -178,6 +264,11 @@ export function AgencyDashboardPage() {
       b.num_travelers,
       b.selected_food,
       b.total_amount,
+      b.payment_summary?.verified_paid_amount ?? b.total_amount,
+      b.payment_summary?.pending_verification_amount ?? "0.00",
+      b.payment_summary?.remaining_balance ?? "0.00",
+      b.payment_summary?.payment_state ?? "PAID",
+      b.payment_summary?.latest_receipt_number ?? "",
       b.status,
       b.trip_status_note,
       b.special_requests,
@@ -195,6 +286,9 @@ export function AgencyDashboardPage() {
   };
 
   const statusBadge = (status: BookingStatus) => {
+    if (status === "PENDING_PAYMENT") {
+      return "border border-amber-700/25 bg-amber-50/85 text-amber-900 dark:border-amber-400/25 dark:bg-[#2A2316] dark:text-amber-200";
+    }
     if (status === "CONFIRMED") {
       return "border border-emerald-700/20 bg-emerald-50/75 text-emerald-800 dark:border-emerald-400/20 dark:bg-[#192821] dark:text-emerald-300";
     }
@@ -208,6 +302,7 @@ export function AgencyDashboardPage() {
   };
 
   const statusLabel = (status: BookingStatus) => {
+    if (status === "PENDING_PAYMENT") return "Pending Payment";
     if (status === "CONFIRMED") return "Will Begin";
     if (status === "ONGOING") return "Ongoing";
     if (status === "COMPLETED") return "Completed";
@@ -217,9 +312,15 @@ export function AgencyDashboardPage() {
   const openBookingDrawer = (booking: Booking) => {
     setStatusError("");
     setConfirmAction(null);
+    setDrawerRejectPaymentId(null);
+    setDrawerRejectReason("");
     setStatusNote(booking.trip_status_note || "");
     setSelectedBooking(booking);
   };
+
+  const paymentProfile = agency?.payment_profile;
+  const drawerPaySummary = activeDrawerBooking?.payment_summary;
+  const drawerPayments = activeDrawerBooking?.payments ?? [];
 
   return (
     <div className="animate-editorial-enter space-y-8">
@@ -241,6 +342,9 @@ export function AgencyDashboardPage() {
                   {agency.rating}
                 </span>
               )}
+              {paymentProfile?.upi_id && (
+                <span className="font-mono text-ink-secondary">UPI: {paymentProfile.upi_id}</span>
+              )}
             </div>
           )}
           <h1 className="mt-1 font-display text-3xl font-normal tracking-tight text-ink sm:text-4xl">
@@ -250,20 +354,56 @@ export function AgencyDashboardPage() {
             <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-ink-muted">
               <span className="break-all">{agency.contact_email}</span>
               <span>{agency.phone}</span>
+              {paymentProfile?.effective_gpay_phone && (
+                <span>GPay: {paymentProfile.effective_gpay_phone}</span>
+              )}
             </p>
           )}
         </div>
 
-        <button
-          type="button"
-          disabled={bookings.length === 0}
-          onClick={exportCsv}
-          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-40"
-        >
-          <Download className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-          <span>Export manifest (CSV)</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPaymentSettingsOpen(true)}
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-control bg-card px-3.5 py-2 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
+          >
+            <Smartphone className="h-4 w-4 text-accent-link" strokeWidth={1.5} aria-hidden="true" />
+            <span>Payment settings</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={bookings.length === 0}
+            onClick={exportCsv}
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-40"
+          >
+            <Download className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+            <span>Export manifest (CSV)</span>
+          </button>
+        </div>
       </header>
+
+      {/* Prompt agency to add UPI ID for instant QR codes if missing */}
+      {agency && paymentProfile && !paymentProfile.upi_id && (
+        <div className="flex flex-col justify-between gap-3 rounded-xl border border-amber-700/20 bg-amber-50/70 px-4 py-3 text-xs text-amber-900 sm:flex-row sm:items-center dark:border-amber-400/20 dark:bg-[#2A2316] dark:text-amber-200">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.5} />
+            <span>
+              Add your agency <strong>UPI ID</strong> (e.g.,{" "}
+              <span className="font-mono">youragency@okicici</span>) so tourists get an automatic
+              scannable Google Pay QR code at checkout. Currently using phone{" "}
+              <span className="font-mono">{paymentProfile.effective_gpay_phone}</span>.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPaymentSettingsOpen(true)}
+            className="min-h-8 shrink-0 rounded-lg border border-amber-800/25 bg-card px-3 py-1 font-medium text-ink hover:bg-subtle dark:border-amber-400/25"
+          >
+            Add UPI ID
+          </button>
+        </div>
+      )}
 
       {/* Unified Hairline KPI Ledger */}
       <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
@@ -284,7 +424,11 @@ export function AgencyDashboardPage() {
           <p className="mt-2 font-mono text-3xl font-medium tabular-nums text-ink">
             {kpis?.total_travelers ?? 0}
           </p>
-          <p className="mt-1 text-xs text-ink-secondary">Active passenger seats</p>
+          <p className="mt-1 text-xs text-ink-secondary">
+            {(kpis?.pending_payment_bookings ?? 0) > 0
+              ? `${kpis?.pending_payment_bookings} booking(s) pending payment`
+              : "Confirmed passenger seats"}
+          </p>
         </div>
 
         <div className="bg-card p-5">
@@ -308,12 +452,23 @@ export function AgencyDashboardPage() {
           <p className="mt-2 truncate font-mono text-3xl font-medium tabular-nums text-ink">
             {formatINR(kpis?.confirmed_revenue)}
           </p>
-          <p className="mt-1 text-xs text-ink-secondary">Inclusive of 5% GST</p>
+          <p className="mt-1 font-mono text-xs tabular-nums text-ink-secondary">
+            {(kpis?.awaiting_verification_count ?? 0) > 0 ? (
+              <span className="text-amber-800 dark:text-amber-300">
+                +{formatINR(kpis?.awaiting_verification_amount)} awaiting review
+              </span>
+            ) : (
+              "Inclusive of 5% GST"
+            )}
+          </p>
         </div>
       </div>
 
-      {/* Self-Service Published Plans */}
-      <AgencyPlansSection />
+      {/* Incoming Google Pay Verification Queue */}
+      <AgencyPaymentsSection
+        onViewReceipt={(id) => setReceiptBookingId(id)}
+        onOpenPaymentSettings={() => setPaymentSettingsOpen(true)}
+      />
 
       {/* Manifest Section + Weighted Filter Row */}
       <section className="space-y-4">
@@ -366,6 +521,7 @@ export function AgencyDashboardPage() {
               className="min-h-11 w-full rounded-lg border border-line bg-input py-2 pl-3 pr-9 text-sm text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none lg:min-h-10"
             >
               <option value="">All statuses</option>
+              <option value="PENDING_PAYMENT">Pending Payment</option>
               <option value="CONFIRMED">Will Begin (Confirmed)</option>
               <option value="ONGOING">Ongoing</option>
               <option value="COMPLETED">Completed</option>
@@ -392,20 +548,20 @@ export function AgencyDashboardPage() {
           </div>
         )}
 
-        {/* Passenger Manifest Ledger */}
+        {/* Passenger Manifest Ledger with Per-Tourist Money Breakdown */}
         <div className="overflow-hidden rounded-2xl border border-line bg-card">
           <div className="flex flex-col justify-between gap-1 border-b border-line px-5 py-4 sm:flex-row sm:items-baseline sm:px-6">
             <div className="flex items-baseline gap-2.5">
               <h2 className="font-display text-xl font-normal tracking-tight text-ink">
-                Booked Travelers
+                Booked Travelers &amp; Payment Breakdown
               </h2>
               <span className="font-mono text-xs tabular-nums text-ink-muted">
                 {bookings.length} {bookings.length === 1 ? "booking" : "bookings"} ·{" "}
-                {filteredTravelerSum} active seats
+                {filteredTravelerSum} confirmed seats
               </span>
             </div>
             <span className="text-xs text-ink-muted">
-              Select a guest row to manage trip status &amp; contact info
+              Select a guest row to verify split payments, inspect UTRs, or update trip status
             </span>
           </div>
 
@@ -428,78 +584,86 @@ export function AgencyDashboardPage() {
             <>
               {/* Mobile & Tablet Stack */}
               <div className="divide-y divide-line lg:hidden">
-                {bookings.map((b) => (
-                  <div key={b.id} className="space-y-3 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="font-mono text-xs font-medium tabular-nums text-ink-muted">
-                          {b.booking_ref}
-                        </span>
-                        <p className="mt-0.5 truncate text-sm font-medium text-ink">
-                          {b.tourist_name}
-                        </p>
-                        <p className="truncate font-mono text-xs text-ink-muted">
-                          {b.tourist_phone || b.tourist_email}
-                        </p>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${statusBadge(
-                          b.status
-                        )}`}
-                      >
-                        {statusLabel(b.status)}
-                      </span>
-                    </div>
+                {bookings.map((b) => {
+                  const ps = b.payment_summary;
+                  const paidAmt = Number(ps?.verified_paid_amount ?? b.total_amount);
+                  const pendingAmt = Number(ps?.pending_verification_amount ?? 0);
+                  const dueAmt = Number(ps?.remaining_balance ?? 0);
 
-                    <div className="grid grid-cols-2 gap-3 rounded-lg bg-subtle px-3.5 py-2.5 text-xs">
-                      <div className="min-w-0">
-                        <p className="text-ink-muted">Package</p>
-                        <p className="mt-0.5 truncate font-medium text-ink">
-                          {b.package_title_snapshot}
-                        </p>
-                        <p className="font-mono tabular-nums text-ink-secondary">
-                          {b.days_snapshot}D / {b.nights_snapshot}N
-                        </p>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-ink-muted">Departure</p>
-                        <p className="mt-0.5 font-mono font-medium tabular-nums text-ink">
-                          {formatDate(b.start_date)}
-                        </p>
-                        {b.is_departure_due ? (
-                          <p className="font-medium text-accent-link">Departure due</p>
-                        ) : b.status === "ONGOING" && b.current_trip_day ? (
-                          <p className="font-mono tabular-nums text-amber-800 dark:text-amber-300">
-                            Day {b.current_trip_day} of {b.days_snapshot}
+                  return (
+                    <div key={b.id} className="space-y-3 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-mono text-xs font-medium tabular-nums text-ink-muted">
+                            {b.booking_ref}
+                          </span>
+                          <p className="mt-0.5 truncate text-sm font-medium text-ink">
+                            {b.tourist_name}
                           </p>
-                        ) : (
-                          <p className="text-ink-secondary">{b.travel_month}</p>
-                        )}
+                          <p className="truncate font-mono text-xs text-ink-muted">
+                            {b.tourist_phone || b.tourist_email}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${statusBadge(
+                            b.status
+                          )}`}
+                        >
+                          {statusLabel(b.status)}
+                        </span>
                       </div>
-                    </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-medium tabular-nums text-ink">
-                          {b.num_travelers} {b.num_travelers === 1 ? "person" : "persons"}
-                        </span>
-                        <FoodBadge value={b.selected_food} />
+                      <div className="grid grid-cols-2 gap-3 rounded-lg bg-subtle px-3.5 py-2.5 text-xs">
+                        <div className="min-w-0">
+                          <p className="text-ink-muted">Package</p>
+                          <p className="mt-0.5 truncate font-medium text-ink">
+                            {b.package_title_snapshot}
+                          </p>
+                          <p className="font-mono tabular-nums text-ink-secondary">
+                            {b.days_snapshot}D / {b.nights_snapshot}N · {b.num_travelers}p
+                          </p>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-ink-muted">Money breakdown</p>
+                          <p className="mt-0.5 font-mono font-medium tabular-nums text-ink">
+                            {formatINR(b.total_amount)}
+                          </p>
+                          {dueAmt <= 0 && b.status !== "CANCELLED" ? (
+                            <p className="font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+                              Paid in full
+                              {(ps?.verified_installments ?? 0) > 1
+                                ? ` (${ps?.verified_installments} splits)`
+                                : ""}
+                            </p>
+                          ) : b.status === "CANCELLED" ? (
+                            <p className="text-[11px] text-ink-muted">Cancelled</p>
+                          ) : (
+                            <p className="font-mono text-[11px] tabular-nums text-ink-secondary">
+                              Paid {formatINR(paidAmt)} · Due {formatINR(dueAmt)}
+                              {pendingAmt > 0 ? ` · ${formatINR(pendingAmt)} review` : ""}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <span className="font-mono text-sm font-medium tabular-nums text-ink">
-                          {formatINR(b.total_amount)}
-                        </span>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs tabular-nums text-ink-secondary">
+                            {formatDate(b.start_date)}
+                          </span>
+                          <FoodBadge value={b.selected_food} />
+                        </div>
                         <button
                           type="button"
                           onClick={() => openBookingDrawer(b)}
-                          className="inline-flex min-h-10 items-center justify-center rounded-lg border border-control bg-card px-3 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
+                          className="inline-flex min-h-9 items-center justify-center rounded-lg border border-control bg-card px-3 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
                         >
                           Manage
                         </button>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Desktop Operational Table */}
@@ -513,79 +677,111 @@ export function AgencyDashboardPage() {
                       <th className="px-4 py-3">Departure</th>
                       <th className="px-4 py-3">Group</th>
                       <th className="px-4 py-3">Meal</th>
-                      <th className="px-4 py-3 text-right">Total</th>
+                      <th className="px-4 py-3 text-right">Money breakdown</th>
                       <th className="px-4 py-3">Status</th>
                       <th className="px-5 py-3 text-right">Details</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
-                    {bookings.map((b) => (
-                      <tr
-                        key={b.id}
-                        onClick={() => openBookingDrawer(b)}
-                        className="cursor-pointer transition-colors duration-150 hover:bg-subtle/60"
-                      >
-                        <td className="whitespace-nowrap px-5 py-3.5 font-mono text-xs tabular-nums text-ink-muted">
-                          {b.booking_ref}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <p className="font-medium text-ink">{b.tourist_name}</p>
-                          <p className="font-mono text-xs text-ink-muted">
-                            {b.tourist_phone || b.tourist_email}
-                          </p>
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <p className="font-medium text-ink">{b.package_title_snapshot}</p>
-                          <p className="font-mono text-xs tabular-nums text-ink-muted">
-                            {b.days_snapshot}D / {b.nights_snapshot}N
-                          </p>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3.5">
-                          <p className="font-mono tabular-nums text-ink">
-                            {formatDate(b.start_date)}
-                          </p>
-                          {b.is_departure_due ? (
-                            <p className="text-xs font-medium text-accent-link">Departure due</p>
-                          ) : b.status === "ONGOING" && b.current_trip_day ? (
-                            <p className="font-mono text-xs tabular-nums text-amber-800 dark:text-amber-300">
-                              Day {b.current_trip_day} of {b.days_snapshot}
+                    {bookings.map((b) => {
+                      const ps = b.payment_summary;
+                      const paidAmt = Number(ps?.verified_paid_amount ?? b.total_amount);
+                      const pendingAmt = Number(ps?.pending_verification_amount ?? 0);
+                      const dueAmt = Number(ps?.remaining_balance ?? 0);
+
+                      return (
+                        <tr
+                          key={b.id}
+                          onClick={() => openBookingDrawer(b)}
+                          className="cursor-pointer transition-colors duration-150 hover:bg-subtle/60"
+                        >
+                          <td className="whitespace-nowrap px-5 py-3.5 font-mono text-xs tabular-nums text-ink-muted">
+                            {b.booking_ref}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <p className="font-medium text-ink">{b.tourist_name}</p>
+                            <p className="font-mono text-xs text-ink-muted">
+                              {b.tourist_phone || b.tourist_email}
                             </p>
-                          ) : (
-                            <p className="text-xs text-ink-muted">{b.travel_month}</p>
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3.5 font-mono tabular-nums text-ink">
-                          {b.num_travelers}p
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3.5">
-                          <FoodBadge value={b.selected_food} />
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono font-medium tabular-nums text-ink">
-                          {formatINR(b.total_amount)}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3.5">
-                          <span
-                            className={`rounded-md px-2 py-0.5 text-xs font-medium ${statusBadge(
-                              b.status
-                            )}`}
-                          >
-                            {statusLabel(b.status)}
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-right">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openBookingDrawer(b);
-                            }}
-                            className="inline-flex min-h-9 items-center justify-center rounded-lg px-2.5 text-xs font-medium text-accent-link transition-colors duration-150 hover:bg-subtle"
-                          >
-                            Manage
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <p className="font-medium text-ink">{b.package_title_snapshot}</p>
+                            <p className="font-mono text-xs tabular-nums text-ink-muted">
+                              {b.days_snapshot}D / {b.nights_snapshot}N
+                            </p>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <p className="font-mono tabular-nums text-ink">
+                              {formatDate(b.start_date)}
+                            </p>
+                            {b.is_departure_due ? (
+                              <p className="text-xs font-medium text-accent-link">Departure due</p>
+                            ) : b.status === "ONGOING" && b.current_trip_day ? (
+                              <p className="font-mono text-xs tabular-nums text-amber-800 dark:text-amber-300">
+                                Day {b.current_trip_day} of {b.days_snapshot}
+                              </p>
+                            ) : (
+                              <p className="text-xs text-ink-muted">{b.travel_month}</p>
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 font-mono tabular-nums text-ink">
+                            {b.num_travelers}p
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <FoodBadge value={b.selected_food} />
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                            <p className="font-mono font-medium tabular-nums text-ink">
+                              {formatINR(b.total_amount)}
+                            </p>
+                            {b.status === "CANCELLED" ? (
+                              <p className="font-mono text-[11px] text-ink-muted">Cancelled</p>
+                            ) : dueAmt <= 0 ? (
+                              <p className="font-mono text-[11px] tabular-nums text-emerald-700 dark:text-emerald-300">
+                                Paid
+                                {(ps?.verified_installments ?? 0) > 1
+                                  ? ` · ${ps?.verified_installments} splits`
+                                  : ""}
+                              </p>
+                            ) : (
+                              <p className="font-mono text-[11px] tabular-nums text-ink-muted">
+                                <span className="text-emerald-700 dark:text-emerald-300">
+                                  Paid {formatINR(paidAmt)}
+                                </span>
+                                {" · "}
+                                <span className="text-accent-link">Due {formatINR(dueAmt)}</span>
+                              </p>
+                            )}
+                            {pendingAmt > 0 && (
+                              <p className="font-mono text-[11px] tabular-nums text-amber-800 dark:text-amber-300">
+                                {formatINR(pendingAmt)} in review
+                              </p>
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <span
+                              className={`rounded-md px-2 py-0.5 text-xs font-medium ${statusBadge(
+                                b.status
+                              )}`}
+                            >
+                              {statusLabel(b.status)}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openBookingDrawer(b);
+                              }}
+                              className="inline-flex min-h-9 items-center justify-center rounded-lg px-2.5 text-xs font-medium text-accent-link transition-colors duration-150 hover:bg-subtle"
+                            >
+                              Manage
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -594,8 +790,11 @@ export function AgencyDashboardPage() {
         </div>
       </section>
 
-      {/* Slide-Over Guest & Trip Lifecycle Drawer */}
-      {selectedBooking && (
+      {/* Self-Service Published Plans */}
+      <AgencyPlansSection />
+
+      {/* Slide-Over Guest, Split Payment & Trip Lifecycle Drawer */}
+      {activeDrawerBooking && (
         <div
           className="fixed inset-0 z-50 flex justify-end bg-black/50"
           onClick={() => setSelectedBooking(null)}
@@ -610,13 +809,13 @@ export function AgencyDashboardPage() {
             <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
               <div className="min-w-0">
                 <p className="font-mono text-xs tabular-nums text-ink-muted">
-                  {selectedBooking.booking_ref}
+                  {activeDrawerBooking.booking_ref}
                 </p>
                 <h3
                   id="agency-drawer-title"
                   className="mt-0.5 truncate font-display text-2xl font-normal text-ink"
                 >
-                  {selectedBooking.tourist_name}
+                  {activeDrawerBooking.tourist_name}
                 </h3>
               </div>
               <button
@@ -633,60 +832,208 @@ export function AgencyDashboardPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   className={`rounded-md px-2.5 py-0.5 text-xs font-medium ${statusBadge(
-                    selectedBooking.status
+                    activeDrawerBooking.status
                   )}`}
                 >
-                  {statusLabel(selectedBooking.status)}
+                  {statusLabel(activeDrawerBooking.status)}
                 </span>
-                {selectedBooking.status === "ONGOING" && selectedBooking.current_trip_day && (
-                  <span className="font-mono text-xs tabular-nums text-ink-secondary">
-                    Day {selectedBooking.current_trip_day} of {selectedBooking.days_snapshot}
-                  </span>
-                )}
-                <FoodBadge value={selectedBooking.selected_food} />
+                {activeDrawerBooking.status === "ONGOING" &&
+                  activeDrawerBooking.current_trip_day && (
+                    <span className="font-mono text-xs tabular-nums text-ink-secondary">
+                      Day {activeDrawerBooking.current_trip_day} of{" "}
+                      {activeDrawerBooking.days_snapshot}
+                    </span>
+                  )}
+                <FoodBadge value={activeDrawerBooking.selected_food} />
               </div>
 
               <div className="space-y-2 rounded-xl bg-subtle p-4">
                 <p className="text-xs font-medium text-ink-muted">Guest contact</p>
                 <p className="flex items-center gap-2 break-all font-mono text-xs text-ink">
                   <Mail className="h-4 w-4 shrink-0 text-ink-muted" strokeWidth={1.5} />
-                  {selectedBooking.tourist_email}
+                  {activeDrawerBooking.tourist_email}
                 </p>
                 <p className="flex items-center gap-2 font-mono text-xs tabular-nums text-ink">
                   <Phone className="h-4 w-4 shrink-0 text-ink-muted" strokeWidth={1.5} />
-                  {selectedBooking.tourist_phone || "Not provided"}
+                  {activeDrawerBooking.tourist_phone || "Not provided"}
                 </p>
               </div>
 
+              {/* Per-Tourist Split Payment Ledger inside Drawer */}
+              {drawerPaySummary && (
+                <div className="space-y-3 border-t border-line pt-4 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-medium text-ink-muted">Payment &amp; split tracker</p>
+                    {drawerPaySummary.receipt_ready && (
+                      <button
+                        type="button"
+                        onClick={() => setReceiptBookingId(activeDrawerBooking.id)}
+                        className="inline-flex items-center gap-1 font-medium text-accent-link hover:underline"
+                      >
+                        <FileText className="h-3.5 w-3.5" strokeWidth={1.5} />
+                        <span>Receipt</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-subtle p-3">
+                    <div>
+                      <p className="text-[11px] text-ink-muted">Verified</p>
+                      <p className="mt-0.5 font-mono font-medium tabular-nums text-emerald-700 dark:text-emerald-300">
+                        {formatINR(drawerPaySummary.verified_paid_amount)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-ink-muted">In review</p>
+                      <p className="mt-0.5 font-mono font-medium tabular-nums text-amber-800 dark:text-amber-300">
+                        {formatINR(drawerPaySummary.pending_verification_amount)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-ink-muted">Due</p>
+                      <p className="mt-0.5 font-mono font-medium tabular-nums text-ink">
+                        {formatINR(drawerPaySummary.remaining_balance)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {drawerPayments.length > 0 && (
+                    <div className="divide-y divide-line overflow-hidden rounded-xl border border-line">
+                      {drawerPayments.map((p) => (
+                        <div key={p.id} className="space-y-2 bg-card p-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono font-medium tabular-nums text-ink">
+                              #{p.installment_number} · {formatINR(p.amount_inr)}
+                            </span>
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                                p.status === "VERIFIED"
+                                  ? "bg-emerald-50 text-emerald-800 dark:bg-[#192821] dark:text-emerald-300"
+                                  : p.status === "REJECTED"
+                                    ? "bg-red-50 text-red-800 dark:bg-[#291B1A] dark:text-red-300"
+                                    : "bg-amber-50 text-amber-900 dark:bg-[#2A2316] dark:text-amber-200"
+                              }`}
+                            >
+                              {p.status === "SUBMITTED"
+                                ? "Awaiting review"
+                                : p.status === "VERIFIED"
+                                  ? p.receipt_number || "Verified"
+                                  : "Rejected"}
+                            </span>
+                          </div>
+                          <p className="font-mono text-[11px] tabular-nums text-ink-muted">
+                            UTR {p.utr_number} · {p.sender_phone} → {p.receiver_phone}
+                          </p>
+                          {p.tourist_note && (
+                            <p className="text-[11px] text-ink-secondary">{p.tourist_note}</p>
+                          )}
+                          {p.status === "REJECTED" && p.rejection_reason && (
+                            <p className="text-[11px] text-red-700 dark:text-red-300">
+                              Reason: {p.rejection_reason}
+                            </p>
+                          )}
+
+                          {p.status === "SUBMITTED" && drawerRejectPaymentId !== p.id && (
+                            <div className="flex gap-2 pt-1">
+                              <button
+                                type="button"
+                                disabled={drawerVerifyPaymentMutation.isPending}
+                                onClick={() => drawerVerifyPaymentMutation.mutate(p.id)}
+                                className="inline-flex min-h-8 flex-1 items-center justify-center gap-1 rounded-md bg-accent px-2.5 text-[11px] font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-50"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                                <span>Verify</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDrawerRejectPaymentId(p.id);
+                                  setDrawerRejectReason("");
+                                }}
+                                className="inline-flex min-h-8 flex-1 items-center justify-center gap-1 rounded-md border border-red-700/25 bg-red-50/75 px-2.5 text-[11px] font-medium text-red-800 hover:bg-red-100/80 dark:border-red-400/25 dark:bg-[#291B1A] dark:text-red-300"
+                              >
+                                <XCircle className="h-3.5 w-3.5" strokeWidth={1.5} />
+                                <span>Reject</span>
+                              </button>
+                            </div>
+                          )}
+
+                          {drawerRejectPaymentId === p.id && (
+                            <div className="space-y-2 pt-1">
+                              <input
+                                type="text"
+                                value={drawerRejectReason}
+                                onChange={(e) => setDrawerRejectReason(e.target.value)}
+                                placeholder="Reason for rejecting this UTR"
+                                className="min-h-8 w-full rounded-md border border-control bg-input px-2.5 text-[11px] text-ink focus:border-accent focus:outline-none"
+                              />
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  disabled={
+                                    drawerRejectPaymentMutation.isPending ||
+                                    !drawerRejectReason.trim()
+                                  }
+                                  onClick={() =>
+                                    drawerRejectPaymentMutation.mutate({
+                                      paymentId: p.id,
+                                      reason: drawerRejectReason.trim(),
+                                    })
+                                  }
+                                  className="min-h-8 flex-1 rounded-md bg-red-700 px-2.5 text-[11px] font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                                >
+                                  Confirm reject
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDrawerRejectPaymentId(null)}
+                                  className="min-h-8 rounded-md border border-control bg-card px-2.5 text-[11px] font-medium text-ink"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="space-y-2 border-t border-line pt-4">
                 <p className="text-xs font-medium text-ink-muted">Itinerary &amp; schedule</p>
-                <p className="font-medium text-ink">{selectedBooking.package_title_snapshot}</p>
+                <p className="font-medium text-ink">
+                  {activeDrawerBooking.package_title_snapshot}
+                </p>
                 <p className="font-mono text-xs tabular-nums text-ink-secondary">
-                  {selectedBooking.days_snapshot}D / {selectedBooking.nights_snapshot}N ·{" "}
-                  {formatDate(selectedBooking.start_date)}
-                  {selectedBooking.end_date ? ` → ${formatDate(selectedBooking.end_date)}` : ""}
+                  {activeDrawerBooking.days_snapshot}D / {activeDrawerBooking.nights_snapshot}N ·{" "}
+                  {formatDate(activeDrawerBooking.start_date)}
+                  {activeDrawerBooking.end_date
+                    ? ` → ${formatDate(activeDrawerBooking.end_date)}`
+                    : ""}
                 </p>
                 <p className="text-xs text-ink-secondary">
                   Group size:{" "}
                   <span className="font-mono font-medium tabular-nums text-ink">
-                    {selectedBooking.num_travelers}{" "}
-                    {selectedBooking.num_travelers === 1 ? "traveler" : "travelers"}
+                    {activeDrawerBooking.num_travelers}{" "}
+                    {activeDrawerBooking.num_travelers === 1 ? "traveler" : "travelers"}
                   </span>
                 </p>
-                {selectedBooking.trip_started_at && (
+                {activeDrawerBooking.trip_started_at && (
                   <p className="font-mono text-xs tabular-nums text-ink-muted">
-                    Started: {formatDateTime(selectedBooking.trip_started_at)}
+                    Started: {formatDateTime(activeDrawerBooking.trip_started_at)}
                   </p>
                 )}
-                {selectedBooking.trip_completed_at && (
+                {activeDrawerBooking.trip_completed_at && (
                   <p className="font-mono text-xs tabular-nums text-ink-muted">
-                    Completed: {formatDateTime(selectedBooking.trip_completed_at)}
+                    Completed: {formatDateTime(activeDrawerBooking.trip_completed_at)}
                   </p>
                 )}
-                {selectedBooking.special_requests && (
+                {activeDrawerBooking.special_requests && (
                   <div className="mt-2 rounded-lg border border-amber-700/20 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-400/20 dark:bg-[#2A2316] dark:text-amber-200">
                     <span className="font-medium">Special request:</span>{" "}
-                    {selectedBooking.special_requests}
+                    {activeDrawerBooking.special_requests}
                   </div>
                 )}
               </div>
@@ -696,40 +1043,40 @@ export function AgencyDashboardPage() {
                 <div className="flex justify-between gap-2 text-ink-secondary">
                   <span>Base rate / person</span>
                   <span className="font-mono tabular-nums text-ink">
-                    {formatINR(selectedBooking.base_price_snapshot)}
+                    {formatINR(activeDrawerBooking.base_price_snapshot)}
                   </span>
                 </div>
-                {parseFloat(selectedBooking.food_surcharge_snapshot) > 0 && (
+                {parseFloat(activeDrawerBooking.food_surcharge_snapshot) > 0 && (
                   <div className="flex justify-between gap-2 text-ink-secondary">
                     <span>Non-veg surcharge / person</span>
                     <span className="font-mono tabular-nums text-ink">
-                      {formatINR(selectedBooking.food_surcharge_snapshot)}
+                      {formatINR(activeDrawerBooking.food_surcharge_snapshot)}
                     </span>
                   </div>
                 )}
                 <div className="flex justify-between gap-2 text-ink-secondary">
                   <span>Subtotal</span>
                   <span className="font-mono tabular-nums text-ink">
-                    {formatINR(selectedBooking.subtotal_amount)}
+                    {formatINR(activeDrawerBooking.subtotal_amount)}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2 text-ink-secondary">
                   <span>GST (5%)</span>
                   <span className="font-mono tabular-nums text-ink">
-                    {formatINR(selectedBooking.tax_amount)}
+                    {formatINR(activeDrawerBooking.tax_amount)}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2 border-t border-line pt-2.5 text-sm font-medium text-ink">
-                  <span>Total collected</span>
+                  <span>Total booking value</span>
                   <span className="font-mono tabular-nums text-accent-link">
-                    {formatINR(selectedBooking.total_amount)}
+                    {formatINR(activeDrawerBooking.total_amount)}
                   </span>
                 </div>
               </div>
 
               {/* Traveler-facing note input for active lifecycle transitions */}
-              {(selectedBooking.status === "CONFIRMED" ||
-                selectedBooking.status === "ONGOING") && (
+              {(activeDrawerBooking.status === "CONFIRMED" ||
+                activeDrawerBooking.status === "ONGOING") && (
                 <div className="space-y-1.5 border-t border-line pt-4">
                   <label
                     htmlFor="agency-trip-note"
@@ -744,7 +1091,7 @@ export function AgencyDashboardPage() {
                     value={statusNote}
                     onChange={(e) => setStatusNote(e.target.value)}
                     placeholder={
-                      selectedBooking.status === "CONFIRMED"
+                      activeDrawerBooking.status === "CONFIRMED"
                         ? "e.g., Driver Raju assigned at Srinagar Airport Gate 2"
                         : "e.g., All guests dropped safely at airport"
                     }
@@ -753,12 +1100,13 @@ export function AgencyDashboardPage() {
                 </div>
               )}
 
-              {selectedBooking.status === "COMPLETED" && selectedBooking.trip_status_note && (
-                <p className="border-t border-line pt-4 text-xs text-ink-secondary">
-                  <span className="font-medium text-ink">Closing note:</span>{" "}
-                  {selectedBooking.trip_status_note}
-                </p>
-              )}
+              {activeDrawerBooking.status === "COMPLETED" &&
+                activeDrawerBooking.trip_status_note && (
+                  <p className="border-t border-line pt-4 text-xs text-ink-secondary">
+                    <span className="font-medium text-ink">Closing note:</span>{" "}
+                    {activeDrawerBooking.trip_status_note}
+                  </p>
+                )}
 
               {statusError && (
                 <div
@@ -770,28 +1118,77 @@ export function AgencyDashboardPage() {
               )}
             </div>
 
-            {/* Lifecycle Transition Footer */}
-            {selectedBooking.status === "CONFIRMED" && (
+            {/* Footer: PENDING_PAYMENT Gate */}
+            {activeDrawerBooking.status === "PENDING_PAYMENT" && (
+              <div className="mt-6 space-y-2.5 border-t border-line pt-4">
+                <p className="text-center text-xs text-ink-secondary">
+                  Verify full payment above to confirm this booking and unlock trip check-in.
+                </p>
+                {confirmAction !== "CANCEL" ? (
+                  <button
+                    type="button"
+                    disabled={statusMutation.isPending}
+                    onClick={() => setConfirmAction("CANCEL")}
+                    className="min-h-10 w-full rounded-lg border border-red-700/25 bg-red-50/75 px-4 py-2 text-xs font-medium text-red-800 transition-colors duration-150 hover:bg-red-100/80 dark:border-red-400/25 dark:bg-[#291B1A] dark:text-red-300"
+                  >
+                    Cancel unpaid booking
+                  </button>
+                ) : (
+                  <div className="rounded-lg border border-red-700/25 bg-red-50/80 p-3 text-center dark:border-red-400/25 dark:bg-[#291B1A]">
+                    <p className="text-xs font-medium text-red-800 dark:text-red-300">
+                      Cancel this unpaid booking?
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <button
+                        type="button"
+                        disabled={statusMutation.isPending}
+                        onClick={() =>
+                          statusMutation.mutate({
+                            bookingId: activeDrawerBooking.id,
+                            status: "CANCELLED",
+                          })
+                        }
+                        className="min-h-9 flex-1 rounded-lg bg-red-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                      >
+                        Confirm cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmAction(null)}
+                        className="min-h-9 flex-1 rounded-lg border border-control bg-card px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle"
+                      >
+                        Keep
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Footer: CONFIRMED -> ONGOING / CANCEL */}
+            {activeDrawerBooking.status === "CONFIRMED" && (
               <div className="mt-6 space-y-2.5 border-t border-line pt-4">
                 <button
                   type="button"
-                  disabled={statusMutation.isPending || selectedBooking.can_start_trip === false}
+                  disabled={
+                    statusMutation.isPending || activeDrawerBooking.can_start_trip === false
+                  }
                   onClick={() =>
                     statusMutation.mutate({
-                      bookingId: selectedBooking.id,
+                      bookingId: activeDrawerBooking.id,
                       status: "ONGOING",
                       trip_status_note: statusNote,
                     })
                   }
                   className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  {selectedBooking.can_start_trip === false ? (
+                  {activeDrawerBooking.can_start_trip === false ? (
                     <>
                       <Lock className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                       <span>
                         Check-in unlocks{" "}
-                        {selectedBooking.checkin_opens_on
-                          ? formatDate(selectedBooking.checkin_opens_on)
+                        {activeDrawerBooking.checkin_opens_on
+                          ? formatDate(activeDrawerBooking.checkin_opens_on)
                           : "24h prior"}
                       </span>
                     </>
@@ -799,13 +1196,15 @@ export function AgencyDashboardPage() {
                     <>
                       <Play className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                       <span>
-                        {statusMutation.isPending ? "Starting trip..." : "Start trip (Mark Ongoing)"}
+                        {statusMutation.isPending
+                          ? "Starting trip..."
+                          : "Start trip (Mark Ongoing)"}
                       </span>
                     </>
                   )}
                 </button>
 
-                {selectedBooking.can_start_trip === false && (
+                {activeDrawerBooking.can_start_trip === false && (
                   <p className="text-center text-[11px] text-ink-muted">
                     Check-in opens 24 hours before departure to protect guest cancellation rights.
                   </p>
@@ -831,7 +1230,7 @@ export function AgencyDashboardPage() {
                         disabled={statusMutation.isPending}
                         onClick={() =>
                           statusMutation.mutate({
-                            bookingId: selectedBooking.id,
+                            bookingId: activeDrawerBooking.id,
                             status: "CANCELLED",
                             trip_status_note: statusNote,
                           })
@@ -853,9 +1252,11 @@ export function AgencyDashboardPage() {
               </div>
             )}
 
-            {selectedBooking.status === "ONGOING" && (
+            {/* Footer: ONGOING -> COMPLETED */}
+            {activeDrawerBooking.status === "ONGOING" && (
               <div className="mt-6 border-t border-line pt-4">
-                {selectedBooking.is_early_completion && confirmAction !== "EARLY_COMPLETE" ? (
+                {activeDrawerBooking.is_early_completion &&
+                confirmAction !== "EARLY_COMPLETE" ? (
                   <button
                     type="button"
                     disabled={statusMutation.isPending}
@@ -870,7 +1271,9 @@ export function AgencyDashboardPage() {
                     <p className="text-xs text-amber-900 dark:text-amber-200">
                       This itinerary is scheduled through{" "}
                       <span className="font-mono font-medium">
-                        {selectedBooking.end_date ? formatDate(selectedBooking.end_date) : "its end date"}
+                        {activeDrawerBooking.end_date
+                          ? formatDate(activeDrawerBooking.end_date)
+                          : "its end date"}
                       </span>
                       . Mark it completed early?
                     </p>
@@ -880,7 +1283,7 @@ export function AgencyDashboardPage() {
                         disabled={statusMutation.isPending}
                         onClick={() =>
                           statusMutation.mutate({
-                            bookingId: selectedBooking.id,
+                            bookingId: activeDrawerBooking.id,
                             status: "COMPLETED",
                             trip_status_note: statusNote,
                           })
@@ -904,7 +1307,7 @@ export function AgencyDashboardPage() {
                     disabled={statusMutation.isPending}
                     onClick={() =>
                       statusMutation.mutate({
-                        bookingId: selectedBooking.id,
+                        bookingId: activeDrawerBooking.id,
                         status: "COMPLETED",
                         trip_status_note: statusNote,
                       })
@@ -920,10 +1323,10 @@ export function AgencyDashboardPage() {
               </div>
             )}
 
-            {(selectedBooking.status === "COMPLETED" ||
-              selectedBooking.status === "CANCELLED") && (
+            {(activeDrawerBooking.status === "COMPLETED" ||
+              activeDrawerBooking.status === "CANCELLED") && (
               <div className="mt-6 border-t border-line pt-4 text-center text-xs text-ink-muted">
-                {selectedBooking.status === "COMPLETED"
+                {activeDrawerBooking.status === "COMPLETED"
                   ? "This trip has concluded and is locked for audit accuracy."
                   : "This booking was cancelled and cannot be reopened."}
               </div>
@@ -931,6 +1334,18 @@ export function AgencyDashboardPage() {
           </div>
         </div>
       )}
+
+      {/* Agency Self-Service Payment Settings Drawer */}
+      <AgencyPaymentSettingsDrawer
+        open={paymentSettingsOpen}
+        onClose={() => setPaymentSettingsOpen(false)}
+      />
+
+      {/* Official Printable Receipt Modal */}
+      <PaymentReceiptModal
+        bookingId={receiptBookingId}
+        onClose={() => setReceiptBookingId(null)}
+      />
     </div>
   );
 }

@@ -21,6 +21,7 @@ import type {
   AdminCatalogSummaryResponse,
   CatalogPublishResponse,
   FoodOption,
+  PaymentProvider,
 } from "@/types";
 
 const MONTHS = [
@@ -108,6 +109,13 @@ export function AdminCatalogPage() {
   const [agencyPhone, setAgencyPhone] = useState("");
   const [agencyYears, setAgencyYears] = useState("4");
   const [agencyPassword, setAgencyPassword] = useState("");
+  const [agencyPaymentProvider, setAgencyPaymentProvider] =
+    useState<PaymentProvider>("DIRECT_UPI_GPAY");
+  const [agencyGpayPhone, setAgencyGpayPhone] = useState("");
+  const [agencyUpiId, setAgencyUpiId] = useState("");
+  const [agencyUpiDisplayName, setAgencyUpiDisplayName] = useState("");
+  const [agencyRazorpayAccountId, setAgencyRazorpayAccountId] = useState("");
+  const [agencyRazorpayKeyId, setAgencyRazorpayKeyId] = useState("");
 
   // Package & Itinerary fields
   const [pkgTitle, setPkgTitle] = useState("");
@@ -223,6 +231,12 @@ export function AdminCatalogPage() {
     setAgencyPhone("");
     setAgencyYears("4");
     setAgencyPassword("");
+    setAgencyPaymentProvider("DIRECT_UPI_GPAY");
+    setAgencyGpayPhone("");
+    setAgencyUpiId("");
+    setAgencyUpiDisplayName("");
+    setAgencyRazorpayAccountId("");
+    setAgencyRazorpayKeyId("");
 
     setPkgTitle("");
     setPkgDays(5);
@@ -300,6 +314,12 @@ export function AdminCatalogPage() {
               phone: agencyPhone.trim(),
               years_operating: Number(agencyYears) || 1,
               password: agencyPassword.trim() || undefined,
+              preferred_payment_provider: agencyPaymentProvider,
+              gpay_phone: agencyGpayPhone.trim() || agencyPhone.trim(),
+              upi_id: agencyUpiId.trim(),
+              upi_display_name: agencyUpiDisplayName.trim() || agencyName.trim(),
+              razorpay_account_id: agencyRazorpayAccountId.trim(),
+              razorpay_key_id: agencyRazorpayKeyId.trim(),
             };
 
       const packagePayload = {
@@ -800,63 +820,153 @@ export function AdminCatalogPage() {
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-                <div>
-                  <label className={LABEL_CLS}>Agency name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={agencyName}
-                    onChange={(e) => setAgencyName(e.target.value)}
-                    placeholder="Hornbill Valley Expeditions"
-                    className={`${INPUT_CLS} mt-1.5`}
-                  />
+              <div className="space-y-5">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                  <div>
+                    <label className={LABEL_CLS}>Agency name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={agencyName}
+                      onChange={(e) => setAgencyName(e.target.value)}
+                      placeholder="Hornbill Valley Expeditions"
+                      className={`${INPUT_CLS} mt-1.5`}
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLS}>Login email *</label>
+                    <input
+                      type="email"
+                      required
+                      value={agencyEmail}
+                      onChange={(e) => setAgencyEmail(e.target.value)}
+                      placeholder="ops@hornbillvalley.in"
+                      className={`${INPUT_CLS} mt-1.5`}
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLS}>Phone number *</label>
+                    <input
+                      type="tel"
+                      required
+                      value={agencyPhone}
+                      onChange={(e) => setAgencyPhone(e.target.value)}
+                      placeholder="+91 98300 00000"
+                      className={`${INPUT_CLS} mt-1.5`}
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLS}>Years operating</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={80}
+                      value={agencyYears}
+                      onChange={(e) => setAgencyYears(e.target.value)}
+                      className={`${INPUT_CLS} mt-1.5 font-mono tabular-nums`}
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={LABEL_CLS}>
+                      Initial password (leave empty to auto-generate)
+                    </label>
+                    <input
+                      type="text"
+                      minLength={8}
+                      value={agencyPassword}
+                      onChange={(e) => setAgencyPassword(e.target.value)}
+                      placeholder="Auto-generated 14-char password if blank"
+                      className={`${INPUT_CLS} mt-1.5 font-mono`}
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className={LABEL_CLS}>Login email *</label>
-                  <input
-                    type="email"
-                    required
-                    value={agencyEmail}
-                    onChange={(e) => setAgencyEmail(e.target.value)}
-                    placeholder="ops@hornbillvalley.in"
-                    className={`${INPUT_CLS} mt-1.5`}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLS}>Phone number *</label>
-                  <input
-                    type="tel"
-                    required
-                    value={agencyPhone}
-                    onChange={(e) => setAgencyPhone(e.target.value)}
-                    placeholder="+91 98300 00000"
-                    className={`${INPUT_CLS} mt-1.5`}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLS}>Years operating</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={80}
-                    value={agencyYears}
-                    onChange={(e) => setAgencyYears(e.target.value)}
-                    className={`${INPUT_CLS} mt-1.5 font-mono tabular-nums`}
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className={LABEL_CLS}>
-                    Initial password (leave empty to auto-generate)
-                  </label>
-                  <input
-                    type="text"
-                    minLength={8}
-                    value={agencyPassword}
-                    onChange={(e) => setAgencyPassword(e.target.value)}
-                    placeholder="Auto-generated 14-char password if blank"
-                    className={`${INPUT_CLS} mt-1.5 font-mono`}
-                  />
+
+                {/* Agency Payment & Payout Information */}
+                <div className="space-y-3.5 rounded-xl border border-line bg-subtle/40 p-4">
+                  <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                    <div>
+                      <p className="text-xs font-medium text-ink">
+                        Payment &amp; Settlement Details (Google Pay / Razorpay)
+                      </p>
+                      <p className="text-[11px] text-ink-muted">
+                        Used directly on tourist checkout for UPI transfers and future gateway
+                        splits.
+                      </p>
+                    </div>
+                    <div className="inline-flex rounded-lg border border-line bg-well p-1">
+                      <button
+                        type="button"
+                        onClick={() => setAgencyPaymentProvider("DIRECT_UPI_GPAY")}
+                        className={segmentBtnClass(agencyPaymentProvider === "DIRECT_UPI_GPAY")}
+                      >
+                        Google Pay / UPI
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAgencyPaymentProvider("RAZORPAY")}
+                        className={segmentBtnClass(agencyPaymentProvider === "RAZORPAY")}
+                      >
+                        Razorpay
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                    <div>
+                      <label className={LABEL_CLS}>Google Pay mobile number</label>
+                      <input
+                        type="tel"
+                        value={agencyGpayPhone}
+                        onChange={(e) => setAgencyGpayPhone(e.target.value)}
+                        placeholder="Defaults to agency phone if blank"
+                        className={`${INPUT_CLS} mt-1.5 font-mono tabular-nums`}
+                      />
+                    </div>
+                    <div>
+                      <label className={LABEL_CLS}>UPI ID / VPA (enables QR code)</label>
+                      <input
+                        type="text"
+                        value={agencyUpiId}
+                        onChange={(e) => setAgencyUpiId(e.target.value)}
+                        placeholder="e.g., hornbilltours@okicici"
+                        className={`${INPUT_CLS} mt-1.5 font-mono`}
+                      />
+                    </div>
+                    <div>
+                      <label className={LABEL_CLS}>Verified UPI payee name</label>
+                      <input
+                        type="text"
+                        value={agencyUpiDisplayName}
+                        onChange={(e) => setAgencyUpiDisplayName(e.target.value)}
+                        placeholder="Defaults to agency name"
+                        className={`${INPUT_CLS} mt-1.5`}
+                      />
+                    </div>
+                    {agencyPaymentProvider === "RAZORPAY" && (
+                      <>
+                        <div>
+                          <label className={LABEL_CLS}>Razorpay Account ID (Route)</label>
+                          <input
+                            type="text"
+                            value={agencyRazorpayAccountId}
+                            onChange={(e) => setAgencyRazorpayAccountId(e.target.value)}
+                            placeholder="acc_..."
+                            className={`${INPUT_CLS} mt-1.5 font-mono`}
+                          />
+                        </div>
+                        <div>
+                          <label className={LABEL_CLS}>Razorpay Key ID (optional)</label>
+                          <input
+                            type="text"
+                            value={agencyRazorpayKeyId}
+                            onChange={(e) => setAgencyRazorpayKeyId(e.target.value)}
+                            placeholder="rzp_live_..."
+                            className={`${INPUT_CLS} mt-1.5 font-mono`}
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
@@ -1366,6 +1476,7 @@ export function AdminCatalogPage() {
                 <tr>
                   <th className="px-5 py-3">Agency</th>
                   <th className="px-4 py-3">Login &amp; phone</th>
+                  <th className="px-4 py-3">Payment / GPay</th>
                   <th className="px-4 py-3">Experience</th>
                   <th className="px-4 py-3 text-right">Plans</th>
                   <th className="px-5 py-3 text-right">Status</th>
@@ -1378,6 +1489,20 @@ export function AdminCatalogPage() {
                     <td className="px-4 py-3.5">
                       <p className="font-mono text-xs text-ink-secondary">{a.contact_email}</p>
                       <p className="font-mono text-xs tabular-nums text-ink-muted">{a.phone}</p>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      {a.upi_id ? (
+                        <>
+                          <p className="font-mono text-xs text-ink">{a.upi_id}</p>
+                          <p className="font-mono text-[11px] tabular-nums text-ink-muted">
+                            GPay: {a.effective_gpay_phone || a.phone}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="font-mono text-xs tabular-nums text-ink-muted">
+                          GPay: {a.effective_gpay_phone || a.phone}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-ink-secondary">
                       {a.years_operating ?? 1} yrs

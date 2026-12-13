@@ -11,6 +11,14 @@ export interface AgencySummary {
   destination_name?: string | null;
   is_active?: boolean;
   packages_count?: number;
+  preferred_payment_provider?: PaymentProvider;
+  gpay_phone?: string;
+  effective_gpay_phone?: string;
+  upi_id?: string;
+  upi_display_name?: string;
+  razorpay_account_id?: string;
+  razorpay_key_id?: string;
+  has_payment_profile?: boolean;
 }
 
 export interface User {
@@ -57,8 +65,163 @@ export type DestinationSortOption =
   | "price_desc"
   | "name_asc";
 export type BudgetTier = "" | "affordable" | "mid" | "premium";
-export type BookingStatus = "CONFIRMED" | "ONGOING" | "COMPLETED" | "CANCELLED";
-export type TripPhase = "WILL_BEGIN" | "ONGOING" | "COMPLETED" | "CANCELLED";
+export type BookingStatus =
+  | "PENDING_PAYMENT"
+  | "CONFIRMED"
+  | "ONGOING"
+  | "COMPLETED"
+  | "CANCELLED";
+
+export type TripPhase =
+  | "PENDING_PAYMENT"
+  | "WILL_BEGIN"
+  | "ONGOING"
+  | "COMPLETED"
+  | "CANCELLED";
+
+export type PaymentProvider = "DIRECT_UPI_GPAY" | "RAZORPAY";
+export type PaymentStatus = "SUBMITTED" | "VERIFIED" | "REJECTED" | "REFUNDED";
+export type BookingPaymentState =
+  | "UNPAID"
+  | "PARTIALLY_PAID"
+  | "AWAITING_VERIFICATION"
+  | "PAID"
+  | "CANCELLED";
+
+export interface AgencyPaymentProfile {
+  preferred_payment_provider: PaymentProvider;
+  gpay_phone: string;
+  effective_gpay_phone: string;
+  upi_id: string;
+  upi_display_name: string;
+  effective_upi_name: string;
+  razorpay_account_id: string;
+  razorpay_key_id: string;
+  has_payment_profile: boolean;
+}
+
+export interface GPayInstructions {
+  provider: PaymentProvider;
+  receiver_name: string;
+  receiver_phone: string;
+  receiver_upi_id: string;
+  suggested_amount: string;
+  upi_uri: string;
+  has_upi_id: boolean;
+}
+
+export interface BookingPaymentSummary {
+  payment_state: BookingPaymentState;
+  total_amount: string;
+  verified_paid_amount: string;
+  pending_verification_amount: string;
+  remaining_balance: string;
+  submittable_balance: string;
+  verified_installments: number;
+  pending_installments: number;
+  rejected_installments: number;
+  total_installments: number;
+  is_legacy_paid: boolean;
+  receipt_ready: boolean;
+  latest_receipt_number: string | null;
+  needs_split: boolean;
+  upi_daily_cap: string;
+  gpay_instructions: GPayInstructions;
+}
+
+export interface PaymentRecord {
+  id: number;
+  booking_id: number;
+  booking_ref: string;
+  package_title: string;
+  booking_status: BookingStatus;
+  booking_total_amount: string;
+  installment_number: number;
+  provider: PaymentProvider;
+  amount_inr: string;
+  sender_name: string;
+  sender_phone: string;
+  sender_upi_id: string;
+  receiver_name: string;
+  receiver_phone: string;
+  receiver_upi_id: string;
+  utr_number: string;
+  proof_image_url: string;
+  status: PaymentStatus;
+  receipt_number: string | null;
+  tourist_note: string;
+  rejection_reason: string;
+  submitted_at: string | null;
+  verified_at: string | null;
+}
+
+export interface AgencyPaymentsResponse {
+  summary: {
+    awaiting_verification_count: number;
+    awaiting_verification_amount: string;
+    verified_count: number;
+    verified_total_amount: string;
+    rejected_count: number;
+  };
+  payments: PaymentRecord[];
+}
+
+export interface BookingReceipt {
+  receipt_number: string;
+  issued_at: string;
+  booking_ref: string;
+  booking_status: BookingStatus;
+  payment_state: BookingPaymentState;
+  is_legacy_paid: boolean;
+  tourist: {
+    full_name: string;
+    email: string;
+    phone: string;
+  };
+  agency: {
+    name: string;
+    contact_email: string;
+    phone: string;
+    gpay_phone: string;
+    upi_id: string;
+  };
+  trip: {
+    package_title: string;
+    destination_name: string;
+    start_date: string;
+    end_date: string;
+    travel_month: string;
+    days: number;
+    nights: number;
+    num_travelers: number;
+    selected_food: FoodChoice;
+  };
+  money_breakdown: {
+    base_price_per_person: string;
+    food_surcharge_per_person: string;
+    subtotal_amount: string;
+    gst_rate_pct: string;
+    tax_amount: string;
+    total_amount: string;
+    verified_paid_amount: string;
+    pending_verification_amount: string;
+    remaining_balance: string;
+  };
+  installments: Array<{
+    installment_number: number;
+    receipt_number: string | null;
+    provider: string;
+    amount_inr: string;
+    utr_number: string;
+    sender_name: string;
+    sender_phone: string;
+    sender_upi_id: string;
+    receiver_name: string;
+    receiver_phone: string;
+    receiver_upi_id: string;
+    verified_at: string | null;
+  }>;
+}
 
 export interface AgencyDestinationOption {
   id: number;
@@ -139,6 +302,8 @@ export interface Booking {
   trip_completed_at?: string | null;
   trip_status_note?: string;
   status_updated_at?: string | null;
+  payment_summary?: BookingPaymentSummary;
+  payments?: PaymentRecord[];
   created_at: string;
 }
 

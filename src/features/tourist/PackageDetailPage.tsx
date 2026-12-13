@@ -8,6 +8,7 @@ import { formatINR } from "@/lib/formatters";
 import { computeLinearPrice } from "@/lib/pricing";
 import { DestinationImage } from "@/components/DestinationImage";
 import { FoodBadge } from "@/components/FoodBadge";
+import { GPayPaymentModal } from "@/features/tourist/GPayPaymentModal";
 import type { Booking, FoodChoice, TourPackage } from "@/types";
 
 const MONTH_NAMES = [
@@ -86,6 +87,7 @@ export function PackageDetailPage() {
   const [specialRequests, setSpecialRequests] = useState("");
   const [idempotencyKey] = useState(() => createUuid());
   const [submitError, setSubmitError] = useState("");
+  const [createdBooking, setCreatedBooking] = useState<Booking | null>(null);
 
   const {
     data: pkg,
@@ -147,7 +149,7 @@ export function PackageDetailPage() {
     },
     onSuccess: (booking) => {
       queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
-      navigate(`/my-plans?booked=${encodeURIComponent(booking.booking_ref)}`);
+      setCreatedBooking(booking);
     },
     onError: (err) => {
       setSubmitError(extractApiError(err, "Could not complete booking."));
@@ -565,7 +567,7 @@ export function PackageDetailPage() {
                 disabled={bookMutation.isPending || !isMonthValid}
                 className="min-h-11 w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60"
               >
-                {bookMutation.isPending ? "Confirming trip..." : "Confirm & book trip"}
+                {bookMutation.isPending ? "Creating booking..." : "Proceed to GPay payment"}
               </button>
 
               <p className="text-center text-xs text-ink-muted">
@@ -575,6 +577,17 @@ export function PackageDetailPage() {
           </form>
         </aside>
       </div>
+
+      <GPayPaymentModal
+        open={Boolean(createdBooking)}
+        booking={createdBooking}
+        onBookingUpdated={(updated) => setCreatedBooking(updated)}
+        onClose={() => {
+          const ref = createdBooking?.booking_ref;
+          setCreatedBooking(null);
+          navigate(ref ? `/my-plans?booked=${encodeURIComponent(ref)}` : "/my-plans");
+        }}
+      />
     </div>
   );
 }

@@ -2,10 +2,19 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ChevronDown, ChevronUp, Compass } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Compass,
+  FileText,
+  Smartphone,
+} from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
 import { formatDate, formatINR } from "@/lib/formatters";
 import { FoodBadge } from "@/components/FoodBadge";
+import { GPayPaymentModal } from "@/features/tourist/GPayPaymentModal";
+import { PaymentReceiptModal } from "@/features/tourist/PaymentReceiptModal";
 import type { Booking, BookingStatus } from "@/types";
 
 type StatusFilter = "ALL" | BookingStatus;
@@ -19,7 +28,7 @@ function departureCountdown(days?: number): string {
 }
 
 function TripProgressTrack({ booking }: { booking: Booking }) {
-  if (booking.status === "CANCELLED") return null;
+  if (booking.status === "CANCELLED" || booking.status === "PENDING_PAYMENT") return null;
 
   const isOngoing = booking.status === "ONGOING";
   const isCompleted = booking.status === "COMPLETED";
@@ -32,7 +41,6 @@ function TripProgressTrack({ booking }: { booking: Booking }) {
   return (
     <div className="space-y-3 rounded-xl border border-line bg-subtle/60 px-4 py-3.5">
       <div className="grid grid-cols-3 gap-2">
-        {/* Step 1: Will Begin */}
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span
@@ -52,7 +60,6 @@ function TripProgressTrack({ booking }: { booking: Booking }) {
           </p>
         </div>
 
-        {/* Step 2: Ongoing */}
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span
@@ -82,7 +89,6 @@ function TripProgressTrack({ booking }: { booking: Booking }) {
           </p>
         </div>
 
-        {/* Step 3: Completed */}
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span
@@ -122,6 +128,8 @@ export function MyTravelPlansPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [confirmCancelId, setConfirmCancelId] = useState<number | null>(null);
+  const [payModalBooking, setPayModalBooking] = useState<Booking | null>(null);
+  const [receiptBookingId, setReceiptBookingId] = useState<number | null>(null);
   const [actionError, setActionError] = useState("");
 
   const {
@@ -135,10 +143,13 @@ export function MyTravelPlansPage() {
     refetchOnWindowFocus: true,
     refetchInterval: (query) => {
       const list = query.state.data ?? [];
-      const hasLiveTrip = list.some(
-        (b) => b.status === "CONFIRMED" || b.status === "ONGOING"
+      const hasActive = list.some(
+        (b) =>
+          b.status === "PENDING_PAYMENT" ||
+          b.status === "CONFIRMED" ||
+          b.status === "ONGOING"
       );
-      return hasLiveTrip ? 30_000 : false;
+      return hasActive ? 30_000 : false;
     },
     queryFn: async () => {
       const res = await api.get<Booking[]>("/bookings/");
@@ -168,6 +179,9 @@ export function MyTravelPlansPage() {
   }, [bookings, statusFilter]);
 
   const statusPill = (status: BookingStatus) => {
+    if (status === "PENDING_PAYMENT") {
+      return "border border-amber-700/25 bg-amber-50/85 text-amber-900 dark:border-amber-400/25 dark:bg-[#2A2316] dark:text-amber-200";
+    }
     if (status === "CONFIRMED") {
       return "border border-emerald-700/20 bg-emerald-50/75 text-emerald-800 dark:border-emerald-400/20 dark:bg-[#192821] dark:text-emerald-300";
     }
@@ -181,6 +195,7 @@ export function MyTravelPlansPage() {
   };
 
   const statusLabel = (status: BookingStatus) => {
+    if (status === "PENDING_PAYMENT") return "Pending Payment";
     if (status === "CONFIRMED") return "Will Begin";
     if (status === "ONGOING") return "Ongoing";
     if (status === "COMPLETED") return "Completed";
@@ -195,7 +210,7 @@ export function MyTravelPlansPage() {
             My Travel Plans
           </h1>
           <p className="mt-1.5 text-sm text-ink-secondary">
-            Live trip status, agency contacts, meal choices, and day-by-day itineraries.
+            Live trip status, Google Pay split payments, official receipts, and itineraries.
           </p>
         </div>
 
@@ -220,11 +235,11 @@ export function MyTravelPlansPage() {
           />
           <div className="text-sm">
             <p className="font-medium">
-              Trip confirmed. Reference{" "}
+              Booking created. Reference{" "}
               <span className="font-mono tabular-nums">{newlyBookedRef}</span>
             </p>
             <p className="mt-0.5 text-xs text-emerald-800 dark:text-emerald-300">
-              Synced directly to the agency passenger manifest.
+              Complete your Google Pay transfer(s) so the agency can verify and confirm your trip.
             </p>
           </div>
         </div>
@@ -245,23 +260,13 @@ export function MyTravelPlansPage() {
         aria-label="Filter bookings by status"
         className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg border border-line bg-well p-1"
       >
-        {(["ALL", "CONFIRMED", "ONGOING", "COMPLETED", "CANCELLED"] as StatusFilter[]).map((st) => {
+        {(
+          ["ALL", "PENDING_PAYMENT", "CONFIRMED", "ONGOING", "COMPLETED", "CANCELLED"] as StatusFilter[]
+        ).map((st) => {
           const isActive = statusFilter === st;
-          const label =
-            st === "ALL"
-              ? "All plans"
-              : st === "CONFIRMED"
-                ? "Will Begin"
-                : st === "ONGOING"
-                  ? "Ongoing"
-                  : st === "COMPLETED"
-                    ? "Completed"
-                    : "Cancelled";
-
+          const label = st === "ALL" ? "All plans" : statusLabel(st);
           const count =
-            st === "ALL"
-              ? bookings.length
-              : bookings.filter((b) => b.status === st).length;
+            st === "ALL" ? bookings.length : bookings.filter((b) => b.status === st).length;
 
           return (
             <button
@@ -333,7 +338,14 @@ export function MyTravelPlansPage() {
           {filtered.map((booking) => {
             const isExpanded = expandedId === booking.id;
             const isConfirmingCancel = confirmCancelId === booking.id;
-            const canCancel = booking.can_cancel ?? booking.status === "CONFIRMED";
+            const canCancel =
+              booking.can_cancel ??
+              (booking.status === "CONFIRMED" || booking.status === "PENDING_PAYMENT");
+            const paySummary = booking.payment_summary;
+            const submittableBalance = Number(paySummary?.submittable_balance ?? 0);
+            const verifiedPaid = Number(paySummary?.verified_paid_amount ?? 0);
+            const pendingAmt = Number(paySummary?.pending_verification_amount ?? 0);
+            const rejectedPayment = (booking.payments ?? []).find((p) => p.status === "REJECTED");
 
             return (
               <article
@@ -365,7 +377,37 @@ export function MyTravelPlansPage() {
                       </p>
                     </div>
 
+                    {/* Live 3-stage Trip Progress (once confirmed) */}
                     <TripProgressTrack booking={booking} />
+
+                    {/* Payment Settlement Strip (for PENDING_PAYMENT or multi-installment history) */}
+                    {booking.status === "PENDING_PAYMENT" && paySummary && (
+                      <div className="space-y-2 rounded-xl border border-amber-700/20 bg-amber-50/55 p-3.5 text-xs dark:border-amber-400/20 dark:bg-[#2A2316]/60">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-medium text-ink">
+                            {paySummary.payment_state === "AWAITING_VERIFICATION"
+                              ? "Payment submitted — awaiting agency verification"
+                              : paySummary.payment_state === "PARTIALLY_PAID"
+                                ? "Split payment in progress"
+                                : "Google Pay transfer required to confirm trip"}
+                          </span>
+                          <span className="font-mono tabular-nums text-ink-secondary">
+                            Paid {formatINR(verifiedPaid)} / {formatINR(booking.total_amount)}
+                          </span>
+                        </div>
+                        {pendingAmt > 0 && (
+                          <p className="font-mono text-[11px] tabular-nums text-amber-900 dark:text-amber-200">
+                            {formatINR(pendingAmt)} under verification by{" "}
+                            {booking.agency_name_snapshot}
+                          </p>
+                        )}
+                        {rejectedPayment && rejectedPayment.rejection_reason && (
+                          <p className="text-red-700 dark:text-red-300">
+                            Previous UTR rejected: {rejectedPayment.rejection_reason}
+                          </p>
+                        )}
+                      </div>
+                    )}
 
                     <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-ink-secondary">
                       <span>
@@ -402,16 +444,63 @@ export function MyTravelPlansPage() {
                   {/* Price & Actions */}
                   <div className="flex flex-col justify-between border-t border-line pt-4 lg:w-64 lg:shrink-0 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
                     <div className="space-y-1 text-xs text-ink-secondary">
-                      <p className="text-ink-muted">Total paid</p>
+                      <p className="text-ink-muted">
+                        {booking.status === "PENDING_PAYMENT" ? "Total payable" : "Total paid"}
+                      </p>
                       <p className="font-mono text-2xl font-medium tabular-nums text-ink">
                         {formatINR(booking.total_amount)}
                       </p>
                       <p className="font-mono tabular-nums text-ink-muted">
                         {formatINR(booking.subtotal_amount)} + GST {formatINR(booking.tax_amount)}
                       </p>
+                      {paySummary?.latest_receipt_number && (
+                        <p className="pt-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+                          Receipt {paySummary.latest_receipt_number}
+                        </p>
+                      )}
                     </div>
 
                     <div className="mt-4 flex flex-col gap-2">
+                      {/* Pay / Continue Split Payment CTA */}
+                      {booking.status === "PENDING_PAYMENT" && submittableBalance > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setPayModalBooking(booking)}
+                          className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover"
+                        >
+                          <Smartphone className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          <span>
+                            {verifiedPaid > 0 || pendingAmt > 0
+                              ? `Pay remaining (${formatINR(submittableBalance)})`
+                              : "Pay via Google Pay"}
+                          </span>
+                        </button>
+                      )}
+
+                      {booking.status === "PENDING_PAYMENT" &&
+                        submittableBalance === 0 &&
+                        pendingAmt > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setPayModalBooking(booking)}
+                            className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-amber-700/25 bg-amber-50/70 px-3 py-2 text-xs font-medium text-amber-900 transition-colors duration-150 hover:bg-amber-100/70 dark:border-amber-400/25 dark:bg-[#2A2316] dark:text-amber-200"
+                          >
+                            <span>View submitted UTRs</span>
+                          </button>
+                        )}
+
+                      {/* Official Printable Receipt CTA */}
+                      {paySummary?.receipt_ready && (
+                        <button
+                          type="button"
+                          onClick={() => setReceiptBookingId(booking.id)}
+                          className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-700/25 bg-emerald-50/75 px-3 py-2 text-xs font-medium text-emerald-800 transition-colors duration-150 hover:bg-emerald-100/75 dark:border-emerald-400/25 dark:bg-[#192821] dark:text-emerald-300"
+                        >
+                          <FileText className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          <span>View payment receipt</span>
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         aria-expanded={isExpanded}
@@ -520,6 +609,22 @@ export function MyTravelPlansPage() {
           })}
         </div>
       )}
+
+      <GPayPaymentModal
+        open={Boolean(payModalBooking)}
+        booking={payModalBooking}
+        onClose={() => setPayModalBooking(null)}
+        onBookingUpdated={(updated) => setPayModalBooking(updated)}
+        onViewReceipt={(id) => {
+          setPayModalBooking(null);
+          setReceiptBookingId(id);
+        }}
+      />
+
+      <PaymentReceiptModal
+        bookingId={receiptBookingId}
+        onClose={() => setReceiptBookingId(null)}
+      />
     </div>
   );
 }

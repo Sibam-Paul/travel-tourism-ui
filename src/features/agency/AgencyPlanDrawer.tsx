@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, Upload, X } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
+import { Portal } from "@/components/Portal";
 import type {
   AgencyDestinationOption,
   FoodOption,
@@ -324,10 +325,11 @@ function AgencyPlanDrawerContent({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/50"
-      onClick={onClose}
-    >
+    <Portal>
+      <div
+        className="fixed inset-0 z-50 flex justify-end bg-black/50"
+        onClick={onClose}
+      >
       <div
         role="dialog"
         aria-modal="true"
@@ -666,5 +668,6 @@ function AgencyPlanDrawerContent({
         </form>
       </div>
     </div>
+    </Portal>
   );
 }

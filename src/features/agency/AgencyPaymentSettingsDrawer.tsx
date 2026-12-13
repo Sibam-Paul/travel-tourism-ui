@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Smartphone, X } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
+import { Portal } from "@/components/Portal";
 import type { AgencyPaymentProfile, PaymentProvider } from "@/types";
 
 interface AgencyPaymentSettingsDrawerProps {
@@ -47,10 +48,11 @@ function AgencyPaymentSettingsDrawerContent({
   }, [onClose]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/50"
-      onClick={onClose}
-    >
+    <Portal>
+      <div
+        className="fixed inset-0 z-50 flex justify-end bg-black/50"
+        onClick={onClose}
+      >
       <div
         role="dialog"
         aria-modal="true"
@@ -135,6 +137,7 @@ function AgencyPaymentSettingsDrawerContent({
         )}
       </div>
     </div>
+    </Portal>
   );
 }
 

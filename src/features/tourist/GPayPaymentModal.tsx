@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
 import { formatINR } from "@/lib/formatters";
+import { Portal } from "@/components/Portal";
 import type { Booking, PaymentRecord } from "@/types";
 
 interface GPayPaymentModalProps {
@@ -217,10 +218,11 @@ function GPayPaymentModalContent({
       : 0;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
-      onClick={onClose}
-    >
+    <Portal>
+      <div
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+        onClick={onClose}
+      >
       <div
         role="dialog"
         aria-modal="true"
@@ -720,5 +722,6 @@ function GPayPaymentModalContent({
         </div>
       </div>
     </div>
+    </Portal>
   );
 }

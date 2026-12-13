@@ -19,6 +19,7 @@ import {
 import { api, extractApiError } from "@/lib/api";
 import { formatDate, formatINR } from "@/lib/formatters";
 import { FoodBadge } from "@/components/FoodBadge";
+import { Portal } from "@/components/Portal";
 import { AgencyPlansSection } from "@/features/agency/AgencyPlansSection";
 import { AgencyPaymentsSection } from "@/features/agency/AgencyPaymentsSection";
 import { AgencyPaymentSettingsDrawer } from "@/features/agency/AgencyPaymentSettingsDrawer";
@@ -795,10 +796,11 @@ export function AgencyDashboardPage() {
 
       {/* Slide-Over Guest, Split Payment & Trip Lifecycle Drawer */}
       {activeDrawerBooking && (
-        <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/50"
-          onClick={() => setSelectedBooking(null)}
-        >
+        <Portal>
+          <div
+            className="fixed inset-0 z-50 flex justify-end bg-black/50"
+            onClick={() => setSelectedBooking(null)}
+          >
           <div
             role="dialog"
             aria-modal="true"
@@ -1333,6 +1335,7 @@ export function AgencyDashboardPage() {
             )}
           </div>
         </div>
+        </Portal>
       )}
 
       {/* Agency Self-Service Payment Settings Drawer */}

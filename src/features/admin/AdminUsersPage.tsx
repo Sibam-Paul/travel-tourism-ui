@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
+import { Portal } from "@/components/Portal";
 import type {
   AdminUserRecord,
   AdminUsersResponse,
@@ -761,180 +762,184 @@ export function AdminUsersPage() {
 
       {/* Role Promotion / Demotion Modal */}
       {roleTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
-          onClick={() => setRoleTarget(null)}
-        >
+        <Portal>
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="role-modal-title"
-            className="max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border border-line bg-card p-6 shadow-xl sm:max-w-md sm:rounded-2xl"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
+            onClick={() => setRoleTarget(null)}
           >
-            <div className="flex items-start justify-between gap-3">
-              <h3
-                id="role-modal-title"
-                className="font-display text-xl font-normal tracking-tight text-ink"
-              >
-                {roleTarget.nextRole === "ADMIN" ? "Grant admin access" : "Remove admin role"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setRoleTarget(null)}
-                aria-label="Close modal"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
-              >
-                <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-              </button>
-            </div>
-            <p className="mt-2.5 text-xs leading-relaxed text-ink-secondary">
-              Changing <strong className="font-medium text-ink">{roleTarget.record.full_name}</strong>{" "}
-              (<code className="font-mono text-ink">{roleTarget.record.email}</code>) from{" "}
-              <strong className="font-medium text-ink">{roleTarget.record.role}</strong> to{" "}
-              <strong className="font-medium text-ink">{roleTarget.nextRole}</strong> revokes their
-              active session immediately.
-            </p>
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                onClick={() => setRoleTarget(null)}
-                className="min-h-11 rounded-lg border border-control bg-card px-4 py-2 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle sm:min-h-10"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={roleMutation.isPending}
-                onClick={() =>
-                  roleMutation.mutate({
-                    userId: roleTarget.record.id,
-                    role: roleTarget.nextRole,
-                  })
-                }
-                className="min-h-11 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60 sm:min-h-10"
-              >
-                {roleMutation.isPending ? "Updating..." : `Confirm ${roleTarget.nextRole}`}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Password Reset Modal */}
-      {passwordTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
-          onClick={() => setPasswordTarget(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="reset-password-modal-title"
-            className="max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border border-line bg-card p-6 shadow-xl sm:max-w-md sm:rounded-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
-              <div className="min-w-0">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="role-modal-title"
+              className="max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border border-line bg-card p-6 shadow-xl sm:max-w-md sm:rounded-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
                 <h3
-                  id="reset-password-modal-title"
+                  id="role-modal-title"
                   className="font-display text-xl font-normal tracking-tight text-ink"
                 >
-                  Reset password
+                  {roleTarget.nextRole === "ADMIN" ? "Grant admin access" : "Remove admin role"}
                 </h3>
-                <p className="mt-0.5 truncate font-mono text-xs text-ink-muted">
-                  {passwordTarget.email}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPasswordTarget(null)}
-                aria-label="Close modal"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
-              >
-                <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-              </button>
-            </div>
-
-            <form onSubmit={handlePasswordSubmit} className="mt-4 space-y-4">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="admin-reset-password"
-                    className="text-xs font-medium text-ink-secondary"
-                  >
-                    New password
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNewPassword(generateStrongPassword());
-                      setCopiedPwd(false);
-                    }}
-                    className="text-xs font-medium text-accent-link hover:underline"
-                  >
-                    Generate strong password
-                  </button>
-                </div>
-
-                <div className="mt-1.5 flex gap-2">
-                  <input
-                    id="admin-reset-password"
-                    type="text"
-                    required
-                    minLength={8}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Minimum 8 characters"
-                    className="min-h-11 min-w-0 flex-1 rounded-lg border border-control bg-input px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-muted transition-colors duration-150 focus:border-accent focus:outline-none sm:min-h-10"
-                  />
-                  <button
-                    type="button"
-                    disabled={!newPassword}
-                    onClick={handleCopyPassword}
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-control bg-card px-3 py-2 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle disabled:opacity-40 sm:min-h-10"
-                  >
-                    {copiedPwd ? (
-                      <>
-                        <Check
-                          className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-300"
-                          strokeWidth={1.5}
-                          aria-hidden="true"
-                        />
-                        <span>Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-                <p className="mt-1.5 text-xs text-ink-muted">
-                  Signs {passwordTarget.full_name} out from active sessions immediately.
-                </p>
-              </div>
-
-              <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
                 <button
                   type="button"
-                  onClick={() => setPasswordTarget(null)}
+                  onClick={() => setRoleTarget(null)}
+                  aria-label="Close modal"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
+                >
+                  <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              </div>
+              <p className="mt-2.5 text-xs leading-relaxed text-ink-secondary">
+                Changing <strong className="font-medium text-ink">{roleTarget.record.full_name}</strong>{" "}
+                (<code className="font-mono text-ink">{roleTarget.record.email}</code>) from{" "}
+                <strong className="font-medium text-ink">{roleTarget.record.role}</strong> to{" "}
+                <strong className="font-medium text-ink">{roleTarget.nextRole}</strong> revokes their
+                active session immediately.
+              </p>
+              <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => setRoleTarget(null)}
                   className="min-h-11 rounded-lg border border-control bg-card px-4 py-2 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle sm:min-h-10"
                 >
                   Cancel
                 </button>
                 <button
-                  type="submit"
-                  disabled={resetPasswordMutation.isPending || newPassword.length < 8}
+                  type="button"
+                  disabled={roleMutation.isPending}
+                  onClick={() =>
+                    roleMutation.mutate({
+                      userId: roleTarget.record.id,
+                      role: roleTarget.nextRole,
+                    })
+                  }
                   className="min-h-11 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60 sm:min-h-10"
                 >
-                  {resetPasswordMutation.isPending ? "Saving..." : "Set password"}
+                  {roleMutation.isPending ? "Updating..." : `Confirm ${roleTarget.nextRole}`}
                 </button>
               </div>
-            </form>
+            </div>
           </div>
-        </div>
+        </Portal>
+      )}
+
+      {/* Password Reset Modal */}
+      {passwordTarget && (
+        <Portal>
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]"
+            onClick={() => setPasswordTarget(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="reset-password-modal-title"
+              className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-card p-6 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
+                <div className="min-w-0">
+                  <h3
+                    id="reset-password-modal-title"
+                    className="font-display text-xl font-normal tracking-tight text-ink"
+                  >
+                    Reset password
+                  </h3>
+                  <p className="mt-0.5 truncate font-mono text-xs text-ink-muted">
+                    {passwordTarget.email}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPasswordTarget(null)}
+                  aria-label="Close modal"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
+                >
+                  <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              </div>
+
+              <form onSubmit={handlePasswordSubmit} className="mt-4 space-y-4">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="admin-reset-password"
+                      className="text-xs font-medium text-ink-secondary"
+                    >
+                      New password
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewPassword(generateStrongPassword());
+                        setCopiedPwd(false);
+                      }}
+                      className="text-xs font-medium text-accent-link hover:underline"
+                    >
+                      Generate strong password
+                    </button>
+                  </div>
+
+                  <div className="mt-1.5 flex gap-2">
+                    <input
+                      id="admin-reset-password"
+                      type="text"
+                      required
+                      minLength={8}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Minimum 8 characters"
+                      className="min-h-11 min-w-0 flex-1 rounded-lg border border-control bg-input px-3 py-2 font-mono text-xs text-ink placeholder:text-ink-muted transition-colors duration-150 focus:border-accent focus:outline-none sm:min-h-10"
+                    />
+                    <button
+                      type="button"
+                      disabled={!newPassword}
+                      onClick={handleCopyPassword}
+                      className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-control bg-card px-3 py-2 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle disabled:opacity-40 sm:min-h-10"
+                    >
+                      {copiedPwd ? (
+                        <>
+                          <Check
+                            className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-300"
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                          />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <p className="mt-1.5 text-xs text-ink-muted">
+                    Signs {passwordTarget.full_name} out from active sessions immediately.
+                  </p>
+                </div>
+
+                <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setPasswordTarget(null)}
+                    className="min-h-11 rounded-lg border border-control bg-card px-4 py-2 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle sm:min-h-10"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={resetPasswordMutation.isPending || newPassword.length < 8}
+                    className="min-h-11 rounded-lg bg-accent px-4 py-2 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60 sm:min-h-10"
+                  >
+                    {resetPasswordMutation.isPending ? "Saving..." : "Set password"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </Portal>
       )}
     </div>
   );

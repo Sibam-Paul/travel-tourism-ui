@@ -130,19 +130,19 @@
   }
 }
 
-@keyframes page-enter {
+@keyframes editorial-enter {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 .animate-editorial-enter {
-  animation: page-enter 260ms var(--ease-editorial) both;
+  animation: editorial-enter 220ms ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

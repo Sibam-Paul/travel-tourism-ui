@@ -17,6 +17,7 @@ import { api, extractApiError } from "@/lib/api";
 import { resolveDestinationImage } from "@/lib/destinationImages";
 import { formatINR } from "@/lib/formatters";
 import { FoodBadge } from "@/components/FoodBadge";
+import { Portal } from "@/components/Portal";
 import type {
   AdminCatalogSummaryResponse,
   CatalogPublishResponse,
@@ -1531,83 +1532,85 @@ export function AdminCatalogPage() {
 
       {/* ONE-TIME AGENCY CREDENTIALS MODAL */}
       {inviteModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="invite-modal-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
-          onClick={() => setInviteModal(null)}
-        >
+        <Portal>
           <div
-            className="w-full rounded-t-2xl border border-line bg-card p-6 shadow-xl sm:max-w-md sm:rounded-2xl"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="invite-modal-title"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
+            onClick={() => setInviteModal(null)}
           >
-            <div className="flex items-start justify-between border-b border-line pb-4">
-              <div>
-                <h3
-                  id="invite-modal-title"
-                  className="font-display text-xl font-normal tracking-tight text-ink"
+            <div
+              className="w-full rounded-t-2xl border border-line bg-card p-6 shadow-xl sm:max-w-md sm:rounded-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between border-b border-line pb-4">
+                <div>
+                  <h3
+                    id="invite-modal-title"
+                    className="font-display text-xl font-normal tracking-tight text-ink"
+                  >
+                    Agency account created
+                  </h3>
+                  <p className="mt-1 text-xs text-ink-muted">
+                    Send these one-time credentials to {inviteModal.agencyName}.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setInviteModal(null)}
+                  aria-label="Close credentials modal"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
                 >
-                  Agency account created
-                </h3>
-                <p className="mt-1 text-xs text-ink-muted">
-                  Send these one-time credentials to {inviteModal.agencyName}.
-                </p>
+                  <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setInviteModal(null)}
-                aria-label="Close credentials modal"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
-              >
-                <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-              </button>
-            </div>
 
-            <div className="mt-4 space-y-2 rounded-xl bg-subtle p-4 font-mono text-xs">
-              <div className="flex justify-between gap-2">
-                <span className="text-ink-muted">Email</span>
-                <span className="font-medium text-ink">{inviteModal.email}</span>
+              <div className="mt-4 space-y-2 rounded-xl bg-subtle p-4 font-mono text-xs">
+                <div className="flex justify-between gap-2">
+                  <span className="text-ink-muted">Email</span>
+                  <span className="font-medium text-ink">{inviteModal.email}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-ink-muted">Password</span>
+                  <span className="font-medium text-accent-link">
+                    {inviteModal.temporary_password}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-ink-muted">Destination</span>
+                  <span className="text-ink">{inviteModal.destinationName}</span>
+                </div>
               </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-ink-muted">Password</span>
-                <span className="font-medium text-accent-link">
-                  {inviteModal.temporary_password}
-                </span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-ink-muted">Destination</span>
-                <span className="text-ink">{inviteModal.destinationName}</span>
-              </div>
-            </div>
 
-            <p className="mt-3 text-xs text-ink-muted">
-              Shown once. Reset anytime from Directory if needed.
-            </p>
+              <p className="mt-3 text-xs text-ink-muted">
+                Shown once. Reset anytime from Directory if needed.
+              </p>
 
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                onClick={() => setInviteModal(null)}
-                className="min-h-11 rounded-lg border border-control bg-card px-4 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle sm:min-h-10"
-              >
-                Done
-              </button>
-              <button
-                type="button"
-                onClick={copyInviteText}
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover sm:min-h-10"
-              >
-                {copiedInvite ? (
-                  <Check className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                ) : (
-                  <Copy className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                )}
-                <span>{copiedInvite ? "Copied invite" : "Copy invite"}</span>
-              </button>
+              <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => setInviteModal(null)}
+                  className="min-h-11 rounded-lg border border-control bg-card px-4 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle sm:min-h-10"
+                >
+                  Done
+                </button>
+                <button
+                  type="button"
+                  onClick={copyInviteText}
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover sm:min-h-10"
+                >
+                  {copiedInvite ? (
+                    <Check className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                  )}
+                  <span>{copiedInvite ? "Copied invite" : "Copy invite"}</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </Portal>
       )}
     </div>
   );

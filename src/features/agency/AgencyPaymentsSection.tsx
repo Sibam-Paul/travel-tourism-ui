@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
 import { formatINR } from "@/lib/formatters";
+import { Portal } from "@/components/Portal";
 import type { AgencyPaymentsResponse, Booking, PaymentRecord, PaymentStatus } from "@/types";
 
 type PaymentFilterTab = "ALL" | "SUBMITTED" | "VERIFIED" | "REJECTED";
@@ -476,35 +477,37 @@ export function AgencyPaymentsSection({
 
       {/* GPay Screenshot Lightbox */}
       {proofPreviewUrl && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Payment screenshot preview"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
-          onClick={() => setProofPreviewUrl(null)}
-        >
+        <Portal>
           <div
-            className="relative max-h-[90dvh] max-w-xl overflow-hidden rounded-2xl border border-line bg-card p-3 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Payment screenshot preview"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+            onClick={() => setProofPreviewUrl(null)}
           >
-            <div className="mb-2 flex items-center justify-between gap-2 px-1">
-              <span className="text-xs font-medium text-ink">Tourist GPay Payment Proof</span>
-              <button
-                type="button"
-                onClick={() => setProofPreviewUrl(null)}
-                aria-label="Close screenshot"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-subtle hover:text-ink"
-              >
-                <X className="h-4 w-4" strokeWidth={1.5} />
-              </button>
+            <div
+              className="relative max-h-[90dvh] max-w-xl overflow-hidden rounded-2xl border border-line bg-card p-3 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-2 flex items-center justify-between gap-2 px-1">
+                <span className="text-xs font-medium text-ink">Tourist GPay Payment Proof</span>
+                <button
+                  type="button"
+                  onClick={() => setProofPreviewUrl(null)}
+                  aria-label="Close screenshot"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-subtle hover:text-ink"
+                >
+                  <X className="h-4 w-4" strokeWidth={1.5} />
+                </button>
+              </div>
+              <img
+                src={proofPreviewUrl}
+                alt="Submitted Google Pay payment screenshot"
+                className="max-h-[78dvh] w-full rounded-xl bg-subtle object-contain"
+              />
             </div>
-            <img
-              src={proofPreviewUrl}
-              alt="Submitted Google Pay payment screenshot"
-              className="max-h-[78dvh] w-full rounded-xl bg-subtle object-contain"
-            />
           </div>
-        </div>
+        </Portal>
       )}
     </section>
   );

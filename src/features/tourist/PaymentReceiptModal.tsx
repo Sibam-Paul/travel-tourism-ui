@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Printer, X } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
 import { formatDate, formatINR } from "@/lib/formatters";
+import { Portal } from "@/components/Portal";
 import type { BookingReceipt } from "@/types";
 
 interface PaymentReceiptModalProps {
@@ -190,10 +191,11 @@ export function PaymentReceiptModal({ bookingId, onClose }: PaymentReceiptModalP
   if (!bookingId) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
-      onClick={onClose}
-    >
+    <Portal>
+      <div
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+        onClick={onClose}
+      >
       <div
         role="dialog"
         aria-modal="true"
@@ -371,5 +373,6 @@ export function PaymentReceiptModal({ bookingId, onClose }: PaymentReceiptModalP
         </div>
       </div>
     </div>
+    </Portal>
   );
 }

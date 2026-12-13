@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, Compass, KeyRound, LogOut, Menu, X } from "lucide-react";
 import { getHomeRouteForRole, useAuth } from "@/context/AuthContext";
 import { ChangePasswordModal } from "@/components/ChangePasswordModal";
+import { Portal } from "@/components/Portal";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 export function Navbar() {
@@ -226,85 +227,87 @@ export function Navbar() {
 
       {/* Mobile Slide-Over Drawer */}
       {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/50 lg:hidden"
-          onClick={() => setMenuOpenPath(null)}
-        >
+        <Portal>
           <div
-            id="mobile-nav-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Navigation menu"
-            onClick={(e) => e.stopPropagation()}
-            className="flex h-dvh w-full max-w-xs flex-col justify-between overflow-y-auto border-l border-line bg-card p-5 shadow-2xl"
+            className="fixed inset-0 z-50 flex justify-end bg-black/50 lg:hidden"
+            onClick={() => setMenuOpenPath(null)}
           >
-            <div>
-              <div className="flex items-center justify-between gap-2 border-b border-line pb-4">
-                <div className="flex items-center gap-2">
-                  <Compass
-                    className="h-4 w-4 text-accent-link"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
-                  <span className="font-display text-lg font-medium text-ink">BharatYatra</span>
+            <div
+              id="mobile-nav-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation menu"
+              onClick={(e) => e.stopPropagation()}
+              className="flex h-dvh w-full max-w-xs flex-col justify-between overflow-y-auto border-l border-line bg-card p-5 shadow-2xl"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 border-b border-line pb-4">
+                  <div className="flex items-center gap-2">
+                    <Compass
+                      className="h-4 w-4 text-accent-link"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                    <span className="font-display text-lg font-medium text-ink">BharatYatra</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpenPath(null);
+                      menuButtonRef.current?.focus();
+                    }}
+                    aria-label="Close navigation menu"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
+                  >
+                    <X className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
+                  </button>
                 </div>
+
+                <div className="mt-4 rounded-xl bg-subtle px-3.5 py-3">
+                  <p className="truncate text-sm font-medium text-ink">{displayName}</p>
+                  <p className="mt-0.5 truncate font-mono text-xs text-ink-muted">{user.email}</p>
+                  <p className="mt-1 text-xs text-ink-secondary">{roleLabel}</p>
+                </div>
+
+                <nav className="mt-5 space-y-1" aria-label="Mobile navigation">
+                  {navItems.map((item) => (
+                    <NavLink key={item.to} to={item.to} className={mobileLinkClass}>
+                      {item.label}
+                    </NavLink>
+                  ))}
+                </nav>
+              </div>
+
+              <div className="mt-6 space-y-3 border-t border-line pt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-ink-secondary">Theme</span>
+                  <ThemeToggle variant="segmented" showLabels />
+                </div>
+
                 <button
                   type="button"
                   onClick={() => {
                     setMenuOpenPath(null);
-                    menuButtonRef.current?.focus();
+                    setPasswordModalOpen(true);
                   }}
-                  aria-label="Close navigation menu"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
+                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-control bg-card px-3 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
                 >
-                  <X className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
+                  <KeyRound className="h-4 w-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
+                  <span>Change password</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-red-700/25 bg-red-50/75 px-3 text-xs font-medium text-red-800 transition-colors duration-150 hover:bg-red-100/80 dark:border-red-400/25 dark:bg-[#291B1A] dark:text-red-300 dark:hover:bg-[#382221]"
+                >
+                  <LogOut className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                  <span>Sign out</span>
                 </button>
               </div>
-
-              <div className="mt-4 rounded-xl bg-subtle px-3.5 py-3">
-                <p className="truncate text-sm font-medium text-ink">{displayName}</p>
-                <p className="mt-0.5 truncate font-mono text-xs text-ink-muted">{user.email}</p>
-                <p className="mt-1 text-xs text-ink-secondary">{roleLabel}</p>
-              </div>
-
-              <nav className="mt-5 space-y-1" aria-label="Mobile navigation">
-                {navItems.map((item) => (
-                  <NavLink key={item.to} to={item.to} className={mobileLinkClass}>
-                    {item.label}
-                  </NavLink>
-                ))}
-              </nav>
-            </div>
-
-            <div className="mt-6 space-y-3 border-t border-line pt-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-ink-secondary">Theme</span>
-                <ThemeToggle variant="segmented" showLabels />
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpenPath(null);
-                  setPasswordModalOpen(true);
-                }}
-                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-control bg-card px-3 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
-              >
-                <KeyRound className="h-4 w-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
-                <span>Change password</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-red-700/25 bg-red-50/75 px-3 text-xs font-medium text-red-800 transition-colors duration-150 hover:bg-red-100/80 dark:border-red-400/25 dark:bg-[#291B1A] dark:text-red-300 dark:hover:bg-[#382221]"
-              >
-                <LogOut className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                <span>Sign out</span>
-              </button>
             </div>
           </div>
-        </div>
+        </Portal>
       )}
 
       <ChangePasswordModal open={passwordModalOpen} onClose={() => setPasswordModalOpen(false)} />

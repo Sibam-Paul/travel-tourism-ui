@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import { extractApiError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
+import { Portal } from "@/components/Portal";
 
 interface ChangePasswordModalProps {
   open: boolean;
@@ -68,10 +69,11 @@ export function ChangePasswordModal({ open, onClose }: ChangePasswordModalProps)
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
-      onClick={resetAndClose}
-    >
+    <Portal>
+      <div
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
+        onClick={resetAndClose}
+      >
       <div
         role="dialog"
         aria-modal="true"
@@ -199,5 +201,6 @@ export function ChangePasswordModal({ open, onClose }: ChangePasswordModalProps)
         </form>
       </div>
     </div>
+    </Portal>
   );
 }

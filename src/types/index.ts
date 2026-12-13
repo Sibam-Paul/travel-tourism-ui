@@ -90,6 +90,8 @@ export type BookingPaymentState =
 
 export interface AgencyPaymentProfile {
   preferred_payment_provider: PaymentProvider;
+  agency_name?: string;
+  agency_phone?: string;
   gpay_phone: string;
   effective_gpay_phone: string;
   upi_id: string;

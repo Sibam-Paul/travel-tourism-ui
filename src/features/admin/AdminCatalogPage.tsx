@@ -17,12 +17,15 @@ import { api, extractApiError } from "@/lib/api";
 import { resolveDestinationImage } from "@/lib/destinationImages";
 import { formatINR } from "@/lib/formatters";
 import { FoodBadge } from "@/components/FoodBadge";
+import {
+  PaymentDetailsFields,
+  type PaymentDetailsDraft,
+} from "@/components/PaymentDetailsFields";
 import { Portal } from "@/components/Portal";
 import type {
   AdminCatalogSummaryResponse,
   CatalogPublishResponse,
   FoodOption,
-  PaymentProvider,
 } from "@/types";
 
 const MONTHS = [
@@ -57,6 +60,15 @@ const SELECT_CLS =
   "min-h-10 w-full rounded-lg border border-control bg-input py-2 pl-3 pr-9 text-sm text-ink transition-colors duration-150 focus:border-accent focus:outline-none";
 
 const LABEL_CLS = "block text-xs font-medium text-ink-secondary";
+
+const EMPTY_PAYMENT_DRAFT: PaymentDetailsDraft = {
+  preferred_payment_provider: "DIRECT_UPI_GPAY",
+  gpay_phone: "",
+  upi_id: "",
+  upi_display_name: "",
+  razorpay_account_id: "",
+  razorpay_key_id: "",
+};
 
 function buildDefaultDays(count: number): DraftItineraryRow[] {
   return Array.from({ length: count }, (_, idx) => ({
@@ -110,13 +122,8 @@ export function AdminCatalogPage() {
   const [agencyPhone, setAgencyPhone] = useState("");
   const [agencyYears, setAgencyYears] = useState("4");
   const [agencyPassword, setAgencyPassword] = useState("");
-  const [agencyPaymentProvider, setAgencyPaymentProvider] =
-    useState<PaymentProvider>("DIRECT_UPI_GPAY");
-  const [agencyGpayPhone, setAgencyGpayPhone] = useState("");
-  const [agencyUpiId, setAgencyUpiId] = useState("");
-  const [agencyUpiDisplayName, setAgencyUpiDisplayName] = useState("");
-  const [agencyRazorpayAccountId, setAgencyRazorpayAccountId] = useState("");
-  const [agencyRazorpayKeyId, setAgencyRazorpayKeyId] = useState("");
+  const [agencyPaymentDraft, setAgencyPaymentDraft] =
+    useState<PaymentDetailsDraft>(EMPTY_PAYMENT_DRAFT);
 
   // Package & Itinerary fields
   const [pkgTitle, setPkgTitle] = useState("");
@@ -232,12 +239,7 @@ export function AdminCatalogPage() {
     setAgencyPhone("");
     setAgencyYears("4");
     setAgencyPassword("");
-    setAgencyPaymentProvider("DIRECT_UPI_GPAY");
-    setAgencyGpayPhone("");
-    setAgencyUpiId("");
-    setAgencyUpiDisplayName("");
-    setAgencyRazorpayAccountId("");
-    setAgencyRazorpayKeyId("");
+    setAgencyPaymentDraft(EMPTY_PAYMENT_DRAFT);
 
     setPkgTitle("");
     setPkgDays(5);
@@ -315,12 +317,13 @@ export function AdminCatalogPage() {
               phone: agencyPhone.trim(),
               years_operating: Number(agencyYears) || 1,
               password: agencyPassword.trim() || undefined,
-              preferred_payment_provider: agencyPaymentProvider,
-              gpay_phone: agencyGpayPhone.trim() || agencyPhone.trim(),
-              upi_id: agencyUpiId.trim(),
-              upi_display_name: agencyUpiDisplayName.trim() || agencyName.trim(),
-              razorpay_account_id: agencyRazorpayAccountId.trim(),
-              razorpay_key_id: agencyRazorpayKeyId.trim(),
+              preferred_payment_provider: agencyPaymentDraft.preferred_payment_provider,
+              gpay_phone: agencyPaymentDraft.gpay_phone.trim() || agencyPhone.trim(),
+              upi_id: agencyPaymentDraft.upi_id.trim(),
+              upi_display_name:
+                agencyPaymentDraft.upi_display_name.trim() || agencyName.trim(),
+              razorpay_account_id: agencyPaymentDraft.razorpay_account_id.trim(),
+              razorpay_key_id: agencyPaymentDraft.razorpay_key_id.trim(),
             };
 
       const packagePayload = {
@@ -883,91 +886,14 @@ export function AdminCatalogPage() {
                 </div>
 
                 {/* Agency Payment & Payout Information */}
-                <div className="space-y-3.5 rounded-xl border border-line bg-subtle/40 p-4">
-                  <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-                    <div>
-                      <p className="text-xs font-medium text-ink">
-                        Payment &amp; Settlement Details (Google Pay / Razorpay)
-                      </p>
-                      <p className="text-[11px] text-ink-muted">
-                        Used directly on tourist checkout for UPI transfers and future gateway
-                        splits.
-                      </p>
-                    </div>
-                    <div className="inline-flex rounded-lg border border-line bg-well p-1">
-                      <button
-                        type="button"
-                        onClick={() => setAgencyPaymentProvider("DIRECT_UPI_GPAY")}
-                        className={segmentBtnClass(agencyPaymentProvider === "DIRECT_UPI_GPAY")}
-                      >
-                        Google Pay / UPI
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setAgencyPaymentProvider("RAZORPAY")}
-                        className={segmentBtnClass(agencyPaymentProvider === "RAZORPAY")}
-                      >
-                        Razorpay
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-                    <div>
-                      <label className={LABEL_CLS}>Google Pay mobile number</label>
-                      <input
-                        type="tel"
-                        value={agencyGpayPhone}
-                        onChange={(e) => setAgencyGpayPhone(e.target.value)}
-                        placeholder="Defaults to agency phone if blank"
-                        className={`${INPUT_CLS} mt-1.5 font-mono tabular-nums`}
-                      />
-                    </div>
-                    <div>
-                      <label className={LABEL_CLS}>UPI ID / VPA (enables QR code)</label>
-                      <input
-                        type="text"
-                        value={agencyUpiId}
-                        onChange={(e) => setAgencyUpiId(e.target.value)}
-                        placeholder="e.g., hornbilltours@okicici"
-                        className={`${INPUT_CLS} mt-1.5 font-mono`}
-                      />
-                    </div>
-                    <div>
-                      <label className={LABEL_CLS}>Verified UPI payee name</label>
-                      <input
-                        type="text"
-                        value={agencyUpiDisplayName}
-                        onChange={(e) => setAgencyUpiDisplayName(e.target.value)}
-                        placeholder="Defaults to agency name"
-                        className={`${INPUT_CLS} mt-1.5`}
-                      />
-                    </div>
-                    {agencyPaymentProvider === "RAZORPAY" && (
-                      <>
-                        <div>
-                          <label className={LABEL_CLS}>Razorpay Account ID (Route)</label>
-                          <input
-                            type="text"
-                            value={agencyRazorpayAccountId}
-                            onChange={(e) => setAgencyRazorpayAccountId(e.target.value)}
-                            placeholder="acc_..."
-                            className={`${INPUT_CLS} mt-1.5 font-mono`}
-                          />
-                        </div>
-                        <div>
-                          <label className={LABEL_CLS}>Razorpay Key ID (optional)</label>
-                          <input
-                            type="text"
-                            value={agencyRazorpayKeyId}
-                            onChange={(e) => setAgencyRazorpayKeyId(e.target.value)}
-                            placeholder="rzp_live_..."
-                            className={`${INPUT_CLS} mt-1.5 font-mono`}
-                          />
-                        </div>
-                      </>
-                    )}
-                  </div>
+                <div className="rounded-xl border border-line bg-subtle/40 p-4">
+                  <PaymentDetailsFields
+                    idPrefix="admin-agency"
+                    value={agencyPaymentDraft}
+                    onChange={setAgencyPaymentDraft}
+                    fallbackPhone={agencyPhone.trim() || undefined}
+                    fallbackName={agencyName.trim() || undefined}
+                  />
                 </div>
               </div>
             )}

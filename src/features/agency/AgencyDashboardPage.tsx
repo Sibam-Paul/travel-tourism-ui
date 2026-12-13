@@ -22,7 +22,7 @@ import { FoodBadge } from "@/components/FoodBadge";
 import { Portal } from "@/components/Portal";
 import { AgencyPlansSection } from "@/features/agency/AgencyPlansSection";
 import { AgencyPaymentsSection } from "@/features/agency/AgencyPaymentsSection";
-import { AgencyPaymentSettingsDrawer } from "@/features/agency/AgencyPaymentSettingsDrawer";
+import { AgencyPaymentProfileCard } from "@/features/agency/AgencyPaymentProfileCard";
 import { PaymentReceiptModal } from "@/features/tourist/PaymentReceiptModal";
 import type {
   AgencyPaymentProfile,
@@ -104,19 +104,26 @@ export function AgencyDashboardPage() {
   const [statusNote, setStatusNote] = useState("");
   const [confirmAction, setConfirmAction] = useState<"EARLY_COMPLETE" | "CANCEL" | null>(null);
   const [statusError, setStatusError] = useState("");
-  const [paymentSettingsOpen, setPaymentSettingsOpen] = useState(false);
   const [receiptBookingId, setReceiptBookingId] = useState<number | null>(null);
   const [drawerRejectPaymentId, setDrawerRejectPaymentId] = useState<number | null>(null);
   const [drawerRejectReason, setDrawerRejectReason] = useState("");
 
   useEffect(() => {
-    if (!selectedBooking || receiptBookingId || paymentSettingsOpen) return;
+    if (!selectedBooking || receiptBookingId) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setSelectedBooking(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedBooking, receiptBookingId, paymentSettingsOpen]);
+  }, [selectedBooking, receiptBookingId]);
+
+  const focusPaymentProfile = () => {
+    const section = document.getElementById("agency-payment-profile");
+    section?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => {
+      document.getElementById("agency-inline-gpay-phone")?.focus();
+    }, 350);
+  };
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["agency-dashboard", month, statusFilter, search],
@@ -365,7 +372,7 @@ export function AgencyDashboardPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setPaymentSettingsOpen(true)}
+            onClick={focusPaymentProfile}
             className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-control bg-card px-3.5 py-2 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
           >
             <Smartphone className="h-4 w-4 text-accent-link" strokeWidth={1.5} aria-hidden="true" />
@@ -398,7 +405,7 @@ export function AgencyDashboardPage() {
           </div>
           <button
             type="button"
-            onClick={() => setPaymentSettingsOpen(true)}
+            onClick={focusPaymentProfile}
             className="min-h-8 shrink-0 rounded-lg border border-amber-800/25 bg-card px-3 py-1 font-medium text-ink hover:bg-subtle dark:border-amber-400/25"
           >
             Add UPI ID
@@ -468,8 +475,11 @@ export function AgencyDashboardPage() {
       {/* Incoming Google Pay Verification Queue */}
       <AgencyPaymentsSection
         onViewReceipt={(id) => setReceiptBookingId(id)}
-        onOpenPaymentSettings={() => setPaymentSettingsOpen(true)}
+        onOpenPaymentSettings={focusPaymentProfile}
       />
+
+      {/* Inline Payout & Receiving Account Editor */}
+      <AgencyPaymentProfileCard />
 
       {/* Manifest Section + Weighted Filter Row */}
       <section className="space-y-4">
@@ -1337,12 +1347,6 @@ export function AgencyDashboardPage() {
         </div>
         </Portal>
       )}
-
-      {/* Agency Self-Service Payment Settings Drawer */}
-      <AgencyPaymentSettingsDrawer
-        open={paymentSettingsOpen}
-        onClose={() => setPaymentSettingsOpen(false)}
-      />
 
       {/* Official Printable Receipt Modal */}
       <PaymentReceiptModal

@@ -675,6 +675,7 @@ export function PackageDetailPage() {
         open={Boolean(createdBooking)}
         booking={createdBooking}
         initialAmount={isPayNowValid ? payNowNumber.toFixed(2) : undefined}
+        cancelLabel="Pay later from My Plans"
         onBookingUpdated={(updated) => setCreatedBooking(updated)}
         onClose={() => {
           const ref = createdBooking?.booking_ref;

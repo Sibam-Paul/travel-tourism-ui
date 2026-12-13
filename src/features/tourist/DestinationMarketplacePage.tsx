@@ -56,16 +56,18 @@ export function DestinationMarketplacePage() {
   const [searchParams] = useSearchParams();
   const [month, setMonth] = useState(() => searchParams.get("month") || "");
   const [food, setFood] = useState(() => searchParams.get("food") || "");
+  const [budget, setBudget] = useState(() => searchParams.get("budget") || "");
   const [minDays, setMinDays] = useState("5");
   const [sort, setSort] = useState("price_asc");
 
   const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["destination-packages", slug, month, food, minDays, sort],
+    queryKey: ["destination-packages", slug, month, food, budget, minDays, sort],
     enabled: Boolean(slug),
     queryFn: async () => {
       const params: Record<string, string> = { sort };
       if (month) params.month = month;
       if (food) params.food = food;
+      if (budget) params.budget = budget;
       if (minDays && minDays !== "5") params.min_days = minDays;
       const res = await api.get<DestinationPackagesResponse>(
         `/destinations/${slug}/packages/`,
@@ -132,7 +134,7 @@ export function DestinationMarketplacePage() {
   }
 
   const heroImage = resolveDestinationImage(destination);
-  const hasFilters = Boolean(month || food || minDays !== "5");
+  const hasFilters = Boolean(month || food || budget || minDays !== "5");
 
   return (
     <div className="space-y-6">
@@ -204,7 +206,7 @@ export function DestinationMarketplacePage() {
       </section>
 
       {/* Agency & Plan Filter Bar */}
-      <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-line bg-card p-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-line bg-card p-3.5 sm:grid-cols-2 lg:grid-cols-5">
         <select
           value={month}
           onChange={(e) => setMonth(e.target.value)}
@@ -225,9 +227,22 @@ export function DestinationMarketplacePage() {
           aria-label="Filter by meal option"
           className="min-h-10 rounded-lg border border-control bg-input px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
         >
-          <option value="">Any Meal Option</option>
-          <option value="VEG">Pure Veg Friendly</option>
-          <option value="NON_VEG">Non-Veg Available</option>
+          <option value="">All Meal Types</option>
+          <option value="VEG">Pure Veg</option>
+          <option value="NON_VEG">Non-Veg</option>
+          <option value="BOTH">Veg &amp; Non-Veg (Both)</option>
+        </select>
+
+        <select
+          value={budget}
+          onChange={(e) => setBudget(e.target.value)}
+          aria-label="Filter by per-person budget"
+          className="min-h-10 rounded-lg border border-control bg-input px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none"
+        >
+          <option value="">Any Budget</option>
+          <option value="affordable">Under ₹30,000</option>
+          <option value="mid">₹30,000 – ₹45,000</option>
+          <option value="premium">Above ₹45,000</option>
         </select>
 
         <select
@@ -267,6 +282,7 @@ export function DestinationMarketplacePage() {
               onClick={() => {
                 setMonth("");
                 setFood("");
+                setBudget("");
                 setMinDays("5");
               }}
               className="mt-3 inline-flex min-h-10 items-center justify-center rounded-lg border border-control bg-card px-4 text-xs font-semibold text-ink hover:bg-subtle"

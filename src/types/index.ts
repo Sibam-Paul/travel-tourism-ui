@@ -37,6 +37,7 @@ export interface Destination {
   agency_count: number;
   package_count?: number;
   min_price: string | null;
+  created_at?: string;
 }
 
 export interface ItineraryDay {
@@ -49,6 +50,13 @@ export interface ItineraryDay {
 
 export type FoodOption = "VEG" | "NON_VEG" | "BOTH";
 export type FoodChoice = "VEG" | "NON_VEG";
+export type DestinationSortOption =
+  | "newest"
+  | "oldest"
+  | "price_asc"
+  | "price_desc"
+  | "name_asc";
+export type BudgetTier = "" | "affordable" | "mid" | "premium";
 export type BookingStatus = "CONFIRMED" | "CANCELLED" | "COMPLETED";
 
 export interface TourPackage {

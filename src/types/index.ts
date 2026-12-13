@@ -57,7 +57,18 @@ export type DestinationSortOption =
   | "price_desc"
   | "name_asc";
 export type BudgetTier = "" | "affordable" | "mid" | "premium";
-export type BookingStatus = "CONFIRMED" | "CANCELLED" | "COMPLETED";
+export type BookingStatus = "CONFIRMED" | "ONGOING" | "COMPLETED" | "CANCELLED";
+export type TripPhase = "WILL_BEGIN" | "ONGOING" | "COMPLETED" | "CANCELLED";
+
+export interface AgencyDestinationOption {
+  id: number;
+  name: string;
+  slug: string;
+  state: string;
+  best_season: string;
+  image_key: string;
+  image_url: string;
+}
 
 export interface TourPackage {
   id: number;
@@ -81,6 +92,7 @@ export interface TourPackage {
   is_active: boolean;
   itinerary_days?: ItineraryDay[];
   destination?: Destination;
+  bookings_count?: number;
 }
 
 export interface Booking {
@@ -113,6 +125,20 @@ export interface Booking {
   inns_summary?: string;
   itinerary_days?: ItineraryDay[];
   status: BookingStatus;
+  trip_phase?: TripPhase;
+  end_date?: string;
+  checkin_opens_on?: string;
+  days_until_departure?: number;
+  current_trip_day?: number | null;
+  is_departure_due?: boolean;
+  can_start_trip?: boolean;
+  can_complete_trip?: boolean;
+  is_early_completion?: boolean;
+  can_cancel?: boolean;
+  trip_started_at?: string | null;
+  trip_completed_at?: string | null;
+  trip_status_note?: string;
+  status_updated_at?: string | null;
   created_at: string;
 }
 

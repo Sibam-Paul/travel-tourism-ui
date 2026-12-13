@@ -1,6 +1,17 @@
+// src/features/agency/AgencyDashboardPage.tsx
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Download, Mail, Phone, Search, Star, X } from "lucide-react";
+import {
+  CheckCircle2,
+  Download,
+  Lock,
+  Mail,
+  Phone,
+  Play,
+  Search,
+  Star,
+  X,
+} from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
 import { formatDate, formatINR } from "@/lib/formatters";
 import { FoodBadge } from "@/components/FoodBadge";
@@ -34,6 +45,9 @@ interface AgencyDashboardResponse {
   };
   kpis: {
     active_bookings: number;
+    upcoming_bookings?: number;
+    ongoing_bookings?: number;
+    completed_bookings?: number;
     total_travelers: number;
     veg_travelers: number;
     non_veg_travelers: number;
@@ -50,6 +64,19 @@ function escapeCsvCell(value: string | number | undefined): string {
   return str;
 }
 
+function formatDateTime(iso?: string | null): string {
+  if (!iso) return "";
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return "";
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(dt);
+}
+
 export function AgencyDashboardPage() {
   const queryClient = useQueryClient();
 
@@ -57,6 +84,8 @@ export function AgencyDashboardPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [statusNote, setStatusNote] = useState("");
+  const [confirmAction, setConfirmAction] = useState<"EARLY_COMPLETE" | "CANCEL" | null>(null);
   const [statusError, setStatusError] = useState("");
 
   useEffect(() => {
@@ -81,17 +110,32 @@ export function AgencyDashboardPage() {
   });
 
   const statusMutation = useMutation({
-    mutationFn: async ({ bookingId, status }: { bookingId: number; status: BookingStatus }) => {
-      const res = await api.patch<Booking>(`/agency/bookings/${bookingId}/status/`, { status });
+    mutationFn: async ({
+      bookingId,
+      status,
+      trip_status_note,
+    }: {
+      bookingId: number;
+      status: BookingStatus;
+      trip_status_note?: string;
+    }) => {
+      const payload: Record<string, string> = { status };
+      if (trip_status_note !== undefined && trip_status_note.trim() !== "") {
+        payload.trip_status_note = trip_status_note.trim();
+      }
+      const res = await api.patch<Booking>(`/agency/bookings/${bookingId}/status/`, payload);
       return res.data;
     },
     onSuccess: (updated) => {
       setStatusError("");
+      setConfirmAction(null);
       setSelectedBooking(updated);
+      setStatusNote(updated.trip_status_note || "");
       queryClient.invalidateQueries({ queryKey: ["agency-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
     },
     onError: (err) => {
-      setStatusError(extractApiError(err, "Could not update booking status."));
+      setStatusError(extractApiError(err, "Could not update trip status."));
     },
   });
 
@@ -119,6 +163,7 @@ export function AgencyDashboardPage() {
       "Food",
       "Total INR",
       "Status",
+      "Trip Note",
       "Special Requests",
     ];
     const rows = bookings.map((b) => [
@@ -134,6 +179,7 @@ export function AgencyDashboardPage() {
       b.selected_food,
       b.total_amount,
       b.status,
+      b.trip_status_note,
       b.special_requests,
     ]);
 
@@ -152,17 +198,26 @@ export function AgencyDashboardPage() {
     if (status === "CONFIRMED") {
       return "border border-emerald-700/20 bg-emerald-50/75 text-emerald-800 dark:border-emerald-400/20 dark:bg-[#192821] dark:text-emerald-300";
     }
+    if (status === "ONGOING") {
+      return "border border-amber-700/25 bg-amber-50/85 text-amber-900 dark:border-amber-400/25 dark:bg-[#2A2316] dark:text-amber-200";
+    }
     if (status === "COMPLETED") {
       return "border border-sky-700/20 bg-sky-50/75 text-sky-800 dark:border-sky-400/20 dark:bg-[#172530] dark:text-sky-300";
     }
     return "border border-line bg-subtle text-ink-secondary";
   };
 
-  const statusLabel = (status: BookingStatus) =>
-    status === "CONFIRMED" ? "Confirmed" : status === "COMPLETED" ? "Completed" : "Cancelled";
+  const statusLabel = (status: BookingStatus) => {
+    if (status === "CONFIRMED") return "Will Begin";
+    if (status === "ONGOING") return "Ongoing";
+    if (status === "COMPLETED") return "Completed";
+    return "Cancelled";
+  };
 
   const openBookingDrawer = (booking: Booking) => {
     setStatusError("");
+    setConfirmAction(null);
+    setStatusNote(booking.trip_status_note || "");
     setSelectedBooking(booking);
   };
 
@@ -217,7 +272,11 @@ export function AgencyDashboardPage() {
           <p className="mt-2 font-mono text-3xl font-medium tabular-nums text-ink">
             {kpis?.active_bookings ?? 0}
           </p>
-          <p className="mt-1 text-xs text-ink-secondary">Confirmed &amp; completed</p>
+          <p className="mt-1 font-mono text-xs tabular-nums text-ink-secondary">
+            {kpis?.upcoming_bookings !== undefined
+              ? `${kpis.upcoming_bookings} upcoming · ${kpis.ongoing_bookings ?? 0} live · ${kpis.completed_bookings ?? 0} done`
+              : "Upcoming, ongoing & completed"}
+          </p>
         </div>
 
         <div className="bg-card p-5">
@@ -253,7 +312,7 @@ export function AgencyDashboardPage() {
         </div>
       </div>
 
-      {/* Published Plans */}
+      {/* Self-Service Published Plans */}
       <AgencyPlansSection />
 
       {/* Manifest Section + Weighted Filter Row */}
@@ -307,7 +366,8 @@ export function AgencyDashboardPage() {
               className="min-h-11 w-full rounded-lg border border-line bg-input py-2 pl-3 pr-9 text-sm text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none lg:min-h-10"
             >
               <option value="">All statuses</option>
-              <option value="CONFIRMED">Confirmed</option>
+              <option value="CONFIRMED">Will Begin (Confirmed)</option>
+              <option value="ONGOING">Ongoing</option>
               <option value="COMPLETED">Completed</option>
               <option value="CANCELLED">Cancelled</option>
             </select>
@@ -344,7 +404,9 @@ export function AgencyDashboardPage() {
                 {filteredTravelerSum} active seats
               </span>
             </div>
-            <span className="text-xs text-ink-muted">Select any guest row to view contact info</span>
+            <span className="text-xs text-ink-muted">
+              Select a guest row to manage trip status &amp; contact info
+            </span>
           </div>
 
           {isLoading ? (
@@ -359,7 +421,7 @@ export function AgencyDashboardPage() {
                 No travelers in this manifest yet
               </p>
               <p className="mt-1 text-sm text-ink-secondary">
-                Confirmed trips for {agency?.name || "your agency"} appear here.
+                Booked trips for {agency?.name || "your agency"} appear here.
               </p>
             </div>
           ) : (
@@ -404,7 +466,15 @@ export function AgencyDashboardPage() {
                         <p className="mt-0.5 font-mono font-medium tabular-nums text-ink">
                           {formatDate(b.start_date)}
                         </p>
-                        <p className="text-ink-secondary">{b.travel_month}</p>
+                        {b.is_departure_due ? (
+                          <p className="font-medium text-accent-link">Departure due</p>
+                        ) : b.status === "ONGOING" && b.current_trip_day ? (
+                          <p className="font-mono tabular-nums text-amber-800 dark:text-amber-300">
+                            Day {b.current_trip_day} of {b.days_snapshot}
+                          </p>
+                        ) : (
+                          <p className="text-ink-secondary">{b.travel_month}</p>
+                        )}
                       </div>
                     </div>
 
@@ -424,7 +494,7 @@ export function AgencyDashboardPage() {
                           onClick={() => openBookingDrawer(b)}
                           className="inline-flex min-h-10 items-center justify-center rounded-lg border border-control bg-card px-3 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
                         >
-                          Details
+                          Manage
                         </button>
                       </div>
                     </div>
@@ -474,7 +544,15 @@ export function AgencyDashboardPage() {
                           <p className="font-mono tabular-nums text-ink">
                             {formatDate(b.start_date)}
                           </p>
-                          <p className="text-xs text-ink-muted">{b.travel_month}</p>
+                          {b.is_departure_due ? (
+                            <p className="text-xs font-medium text-accent-link">Departure due</p>
+                          ) : b.status === "ONGOING" && b.current_trip_day ? (
+                            <p className="font-mono text-xs tabular-nums text-amber-800 dark:text-amber-300">
+                              Day {b.current_trip_day} of {b.days_snapshot}
+                            </p>
+                          ) : (
+                            <p className="text-xs text-ink-muted">{b.travel_month}</p>
+                          )}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5 font-mono tabular-nums text-ink">
                           {b.num_travelers}p
@@ -516,7 +594,7 @@ export function AgencyDashboardPage() {
         </div>
       </section>
 
-      {/* Slide-Over Guest Drawer */}
+      {/* Slide-Over Guest & Trip Lifecycle Drawer */}
       {selectedBooking && (
         <div
           className="fixed inset-0 z-50 flex justify-end bg-black/50"
@@ -560,6 +638,11 @@ export function AgencyDashboardPage() {
                 >
                   {statusLabel(selectedBooking.status)}
                 </span>
+                {selectedBooking.status === "ONGOING" && selectedBooking.current_trip_day && (
+                  <span className="font-mono text-xs tabular-nums text-ink-secondary">
+                    Day {selectedBooking.current_trip_day} of {selectedBooking.days_snapshot}
+                  </span>
+                )}
                 <FoodBadge value={selectedBooking.selected_food} />
               </div>
 
@@ -576,11 +659,12 @@ export function AgencyDashboardPage() {
               </div>
 
               <div className="space-y-2 border-t border-line pt-4">
-                <p className="text-xs font-medium text-ink-muted">Itinerary details</p>
+                <p className="text-xs font-medium text-ink-muted">Itinerary &amp; schedule</p>
                 <p className="font-medium text-ink">{selectedBooking.package_title_snapshot}</p>
                 <p className="font-mono text-xs tabular-nums text-ink-secondary">
                   {selectedBooking.days_snapshot}D / {selectedBooking.nights_snapshot}N ·{" "}
-                  {formatDate(selectedBooking.start_date)} ({selectedBooking.travel_month})
+                  {formatDate(selectedBooking.start_date)}
+                  {selectedBooking.end_date ? ` → ${formatDate(selectedBooking.end_date)}` : ""}
                 </p>
                 <p className="text-xs text-ink-secondary">
                   Group size:{" "}
@@ -589,6 +673,16 @@ export function AgencyDashboardPage() {
                     {selectedBooking.num_travelers === 1 ? "traveler" : "travelers"}
                   </span>
                 </p>
+                {selectedBooking.trip_started_at && (
+                  <p className="font-mono text-xs tabular-nums text-ink-muted">
+                    Started: {formatDateTime(selectedBooking.trip_started_at)}
+                  </p>
+                )}
+                {selectedBooking.trip_completed_at && (
+                  <p className="font-mono text-xs tabular-nums text-ink-muted">
+                    Completed: {formatDateTime(selectedBooking.trip_completed_at)}
+                  </p>
+                )}
                 {selectedBooking.special_requests && (
                   <div className="mt-2 rounded-lg border border-amber-700/20 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-400/20 dark:bg-[#2A2316] dark:text-amber-200">
                     <span className="font-medium">Special request:</span>{" "}
@@ -633,6 +727,39 @@ export function AgencyDashboardPage() {
                 </div>
               </div>
 
+              {/* Traveler-facing note input for active lifecycle transitions */}
+              {(selectedBooking.status === "CONFIRMED" ||
+                selectedBooking.status === "ONGOING") && (
+                <div className="space-y-1.5 border-t border-line pt-4">
+                  <label
+                    htmlFor="agency-trip-note"
+                    className="block text-xs font-medium text-ink-muted"
+                  >
+                    Traveler status note (optional)
+                  </label>
+                  <textarea
+                    id="agency-trip-note"
+                    rows={2}
+                    maxLength={280}
+                    value={statusNote}
+                    onChange={(e) => setStatusNote(e.target.value)}
+                    placeholder={
+                      selectedBooking.status === "CONFIRMED"
+                        ? "e.g., Driver Raju assigned at Srinagar Airport Gate 2"
+                        : "e.g., All guests dropped safely at airport"
+                    }
+                    className="w-full rounded-lg border border-line bg-input px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+                  />
+                </div>
+              )}
+
+              {selectedBooking.status === "COMPLETED" && selectedBooking.trip_status_note && (
+                <p className="border-t border-line pt-4 text-xs text-ink-secondary">
+                  <span className="font-medium text-ink">Closing note:</span>{" "}
+                  {selectedBooking.trip_status_note}
+                </p>
+              )}
+
               {statusError && (
                 <div
                   role="alert"
@@ -643,25 +770,134 @@ export function AgencyDashboardPage() {
               )}
             </div>
 
-            {selectedBooking.status !== "CANCELLED" && (
-              <div className="mt-6 border-t border-line pt-4">
-                {selectedBooking.status === "CONFIRMED" ? (
+            {/* Lifecycle Transition Footer */}
+            {selectedBooking.status === "CONFIRMED" && (
+              <div className="mt-6 space-y-2.5 border-t border-line pt-4">
+                <button
+                  type="button"
+                  disabled={statusMutation.isPending || selectedBooking.can_start_trip === false}
+                  onClick={() =>
+                    statusMutation.mutate({
+                      bookingId: selectedBooking.id,
+                      status: "ONGOING",
+                      trip_status_note: statusNote,
+                    })
+                  }
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {selectedBooking.can_start_trip === false ? (
+                    <>
+                      <Lock className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                      <span>
+                        Check-in unlocks{" "}
+                        {selectedBooking.checkin_opens_on
+                          ? formatDate(selectedBooking.checkin_opens_on)
+                          : "24h prior"}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                      <span>
+                        {statusMutation.isPending ? "Starting trip..." : "Start trip (Mark Ongoing)"}
+                      </span>
+                    </>
+                  )}
+                </button>
+
+                {selectedBooking.can_start_trip === false && (
+                  <p className="text-center text-[11px] text-ink-muted">
+                    Check-in opens 24 hours before departure to protect guest cancellation rights.
+                  </p>
+                )}
+
+                {confirmAction !== "CANCEL" ? (
                   <button
                     type="button"
                     disabled={statusMutation.isPending}
-                    onClick={() =>
-                      statusMutation.mutate({
-                        bookingId: selectedBooking.id,
-                        status: "COMPLETED",
-                      })
-                    }
+                    onClick={() => setConfirmAction("CANCEL")}
+                    className="min-h-10 w-full rounded-lg border border-red-700/25 bg-red-50/75 px-4 py-2 text-xs font-medium text-red-800 transition-colors duration-150 hover:bg-red-100/80 dark:border-red-400/25 dark:bg-[#291B1A] dark:text-red-300"
+                  >
+                    Cancel booking
+                  </button>
+                ) : (
+                  <div className="rounded-lg border border-red-700/25 bg-red-50/80 p-3 text-center dark:border-red-400/25 dark:bg-[#291B1A]">
+                    <p className="text-xs font-medium text-red-800 dark:text-red-300">
+                      Cancel this booking permanently?
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <button
+                        type="button"
+                        disabled={statusMutation.isPending}
+                        onClick={() =>
+                          statusMutation.mutate({
+                            bookingId: selectedBooking.id,
+                            status: "CANCELLED",
+                            trip_status_note: statusNote,
+                          })
+                        }
+                        className="min-h-9 flex-1 rounded-lg bg-red-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                      >
+                        Confirm cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmAction(null)}
+                        className="min-h-9 flex-1 rounded-lg border border-control bg-card px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle"
+                      >
+                        Keep
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {selectedBooking.status === "ONGOING" && (
+              <div className="mt-6 border-t border-line pt-4">
+                {selectedBooking.is_early_completion && confirmAction !== "EARLY_COMPLETE" ? (
+                  <button
+                    type="button"
+                    disabled={statusMutation.isPending}
+                    onClick={() => setConfirmAction("EARLY_COMPLETE")}
                     className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60"
                   >
                     <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                    <span>
-                      {statusMutation.isPending ? "Updating..." : "Mark trip completed"}
-                    </span>
+                    <span>Mark trip completed</span>
                   </button>
+                ) : confirmAction === "EARLY_COMPLETE" ? (
+                  <div className="space-y-2.5 rounded-lg border border-amber-700/25 bg-amber-50/80 p-3.5 dark:border-amber-400/25 dark:bg-[#2A2316]">
+                    <p className="text-xs text-amber-900 dark:text-amber-200">
+                      This itinerary is scheduled through{" "}
+                      <span className="font-mono font-medium">
+                        {selectedBooking.end_date ? formatDate(selectedBooking.end_date) : "its end date"}
+                      </span>
+                      . Mark it completed early?
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={statusMutation.isPending}
+                        onClick={() =>
+                          statusMutation.mutate({
+                            bookingId: selectedBooking.id,
+                            status: "COMPLETED",
+                            trip_status_note: statusNote,
+                          })
+                        }
+                        className="min-h-9 flex-1 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-50"
+                      >
+                        {statusMutation.isPending ? "Completing..." : "Yes, mark completed"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmAction(null)}
+                        className="min-h-9 flex-1 rounded-lg border border-control bg-card px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle"
+                      >
+                        Back
+                      </button>
+                    </div>
+                  </div>
                 ) : (
                   <button
                     type="button"
@@ -669,14 +905,27 @@ export function AgencyDashboardPage() {
                     onClick={() =>
                       statusMutation.mutate({
                         bookingId: selectedBooking.id,
-                        status: "CONFIRMED",
+                        status: "COMPLETED",
+                        trip_status_note: statusNote,
                       })
                     }
-                    className="min-h-11 w-full rounded-lg border border-control bg-card px-4 py-2.5 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle disabled:opacity-60"
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60"
                   >
-                    Reopen as confirmed
+                    <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                    <span>
+                      {statusMutation.isPending ? "Completing..." : "Mark trip completed"}
+                    </span>
                   </button>
                 )}
+              </div>
+            )}
+
+            {(selectedBooking.status === "COMPLETED" ||
+              selectedBooking.status === "CANCELLED") && (
+              <div className="mt-6 border-t border-line pt-4 text-center text-xs text-ink-muted">
+                {selectedBooking.status === "COMPLETED"
+                  ? "This trip has concluded and is locked for audit accuracy."
+                  : "This booking was cancelled and cannot be reopened."}
               </div>
             )}
           </div>

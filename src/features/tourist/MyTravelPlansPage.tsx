@@ -1,3 +1,4 @@
+// src/features/tourist/MyTravelPlansPage.tsx
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,6 +9,110 @@ import { FoodBadge } from "@/components/FoodBadge";
 import type { Booking, BookingStatus } from "@/types";
 
 type StatusFilter = "ALL" | BookingStatus;
+
+function departureCountdown(days?: number): string {
+  if (days === undefined || days === null) return "Scheduled";
+  if (days > 1) return `Starts in ${days} days`;
+  if (days === 1) return "Starts tomorrow";
+  if (days === 0) return "Starts today";
+  return "Awaiting agency check-in";
+}
+
+function TripProgressTrack({ booking }: { booking: Booking }) {
+  if (booking.status === "CANCELLED") return null;
+
+  const isOngoing = booking.status === "ONGOING";
+  const isCompleted = booking.status === "COMPLETED";
+
+  const step1Done = isOngoing || isCompleted;
+  const step2Done = isCompleted;
+  const step2Active = isOngoing;
+  const step3Done = isCompleted;
+
+  return (
+    <div className="space-y-3 rounded-xl border border-line bg-subtle/60 px-4 py-3.5">
+      <div className="grid grid-cols-3 gap-2">
+        {/* Step 1: Will Begin */}
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                step1Done
+                  ? "bg-emerald-600 dark:bg-emerald-400"
+                  : "bg-accent ring-4 ring-accent/15"
+              }`}
+            />
+            <span className="h-px flex-1 bg-line" />
+          </div>
+          <p className="text-xs font-medium text-ink">Will Begin</p>
+          <p className="font-mono text-[11px] tabular-nums text-ink-muted">
+            {booking.status === "CONFIRMED"
+              ? departureCountdown(booking.days_until_departure)
+              : formatDate(booking.start_date)}
+          </p>
+        </div>
+
+        {/* Step 2: Ongoing */}
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                step2Done
+                  ? "bg-emerald-600 dark:bg-emerald-400"
+                  : step2Active
+                    ? "bg-amber-600 ring-4 ring-amber-500/20 dark:bg-amber-400"
+                    : "bg-control"
+              }`}
+            />
+            <span className="h-px flex-1 bg-line" />
+          </div>
+          <p
+            className={`text-xs font-medium ${
+              step2Active || step2Done ? "text-ink" : "text-ink-muted"
+            }`}
+          >
+            Ongoing
+          </p>
+          <p className="font-mono text-[11px] tabular-nums text-ink-muted">
+            {step2Active && booking.current_trip_day
+              ? `Day ${booking.current_trip_day} of ${booking.days_snapshot}`
+              : step2Done
+                ? "Completed"
+                : "On departure"}
+          </p>
+        </div>
+
+        {/* Step 3: Completed */}
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                step3Done ? "bg-sky-600 ring-4 ring-sky-500/15 dark:bg-sky-400" : "bg-control"
+              }`}
+            />
+          </div>
+          <p className={`text-xs font-medium ${step3Done ? "text-ink" : "text-ink-muted"}`}>
+            Completed
+          </p>
+          <p className="font-mono text-[11px] tabular-nums text-ink-muted">
+            {step3Done && booking.trip_completed_at
+              ? formatDate(booking.trip_completed_at)
+              : booking.end_date
+                ? `Ends ${formatDate(booking.end_date)}`
+                : "Post-trip"}
+          </p>
+        </div>
+      </div>
+
+      {booking.trip_status_note && (
+        <p className="border-t border-line pt-2.5 text-xs text-ink-secondary">
+          <span className="font-medium text-ink">Agency update:</span>{" "}
+          {booking.trip_status_note}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function MyTravelPlansPage() {
   const [searchParams] = useSearchParams();
@@ -27,6 +132,14 @@ export function MyTravelPlansPage() {
     refetch,
   } = useQuery({
     queryKey: ["my-bookings"],
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) => {
+      const list = query.state.data ?? [];
+      const hasLiveTrip = list.some(
+        (b) => b.status === "CONFIRMED" || b.status === "ONGOING"
+      );
+      return hasLiveTrip ? 30_000 : false;
+    },
     queryFn: async () => {
       const res = await api.get<Booking[]>("/bookings/");
       return res.data;
@@ -44,6 +157,7 @@ export function MyTravelPlansPage() {
       queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
     },
     onError: (err) => {
+      setConfirmCancelId(null);
       setActionError(extractApiError(err, "Could not cancel this trip."));
     },
   });
@@ -57,10 +171,20 @@ export function MyTravelPlansPage() {
     if (status === "CONFIRMED") {
       return "border border-emerald-700/20 bg-emerald-50/75 text-emerald-800 dark:border-emerald-400/20 dark:bg-[#192821] dark:text-emerald-300";
     }
+    if (status === "ONGOING") {
+      return "border border-amber-700/25 bg-amber-50/85 text-amber-900 dark:border-amber-400/25 dark:bg-[#2A2316] dark:text-amber-200";
+    }
     if (status === "COMPLETED") {
       return "border border-sky-700/20 bg-sky-50/75 text-sky-800 dark:border-sky-400/20 dark:bg-[#172530] dark:text-sky-300";
     }
     return "border border-line bg-subtle text-ink-secondary";
+  };
+
+  const statusLabel = (status: BookingStatus) => {
+    if (status === "CONFIRMED") return "Will Begin";
+    if (status === "ONGOING") return "Ongoing";
+    if (status === "COMPLETED") return "Completed";
+    return "Cancelled";
   };
 
   return (
@@ -71,7 +195,7 @@ export function MyTravelPlansPage() {
             My Travel Plans
           </h1>
           <p className="mt-1.5 text-sm text-ink-secondary">
-            Upcoming departures, agency contacts, meal choices, and booked itineraries.
+            Live trip status, agency contacts, meal choices, and day-by-day itineraries.
           </p>
         </div>
 
@@ -121,16 +245,23 @@ export function MyTravelPlansPage() {
         aria-label="Filter bookings by status"
         className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg border border-line bg-well p-1"
       >
-        {(["ALL", "CONFIRMED", "COMPLETED", "CANCELLED"] as StatusFilter[]).map((st) => {
+        {(["ALL", "CONFIRMED", "ONGOING", "COMPLETED", "CANCELLED"] as StatusFilter[]).map((st) => {
           const isActive = statusFilter === st;
           const label =
             st === "ALL"
               ? "All plans"
               : st === "CONFIRMED"
-                ? "Confirmed"
-                : st === "COMPLETED"
-                  ? "Completed"
-                  : "Cancelled";
+                ? "Will Begin"
+                : st === "ONGOING"
+                  ? "Ongoing"
+                  : st === "COMPLETED"
+                    ? "Completed"
+                    : "Cancelled";
+
+          const count =
+            st === "ALL"
+              ? bookings.length
+              : bookings.filter((b) => b.status === st).length;
 
           return (
             <button
@@ -146,10 +277,8 @@ export function MyTravelPlansPage() {
               }`}
             >
               {label}
-              {st === "ALL" && (
-                <span className="ml-1.5 font-mono tabular-nums text-ink-muted">
-                  {bookings.length}
-                </span>
+              {count > 0 && (
+                <span className="ml-1.5 font-mono tabular-nums text-ink-muted">{count}</span>
               )}
             </button>
           );
@@ -188,7 +317,7 @@ export function MyTravelPlansPage() {
           <p className="mt-1 text-sm text-ink-secondary">
             {statusFilter === "ALL"
               ? "Compare regional agencies and book a trip to see it here."
-              : `No ${statusFilter.toLowerCase()} bookings right now.`}
+              : `No ${statusLabel(statusFilter).toLowerCase()} bookings right now.`}
           </p>
           <Link
             to="/explore"
@@ -204,6 +333,7 @@ export function MyTravelPlansPage() {
           {filtered.map((booking) => {
             const isExpanded = expandedId === booking.id;
             const isConfirmingCancel = confirmCancelId === booking.id;
+            const canCancel = booking.can_cancel ?? booking.status === "CONFIRMED";
 
             return (
               <article
@@ -211,7 +341,7 @@ export function MyTravelPlansPage() {
                 className="overflow-hidden rounded-2xl border border-line bg-card"
               >
                 <div className="flex flex-col justify-between gap-6 p-5 sm:p-6 lg:flex-row">
-                  <div className="min-w-0 flex-1 space-y-3">
+                  <div className="min-w-0 flex-1 space-y-3.5">
                     <div className="flex flex-wrap items-center gap-2.5">
                       <span className="font-mono text-xs font-medium tabular-nums text-ink-secondary">
                         {booking.booking_ref}
@@ -221,11 +351,7 @@ export function MyTravelPlansPage() {
                           booking.status
                         )}`}
                       >
-                        {booking.status === "CONFIRMED"
-                          ? "Confirmed"
-                          : booking.status === "COMPLETED"
-                            ? "Completed"
-                            : "Cancelled"}
+                        {statusLabel(booking.status)}
                       </span>
                       <FoodBadge value={booking.selected_food} />
                     </div>
@@ -238,6 +364,8 @@ export function MyTravelPlansPage() {
                         {booking.destination_name_snapshot}
                       </p>
                     </div>
+
+                    <TripProgressTrack booking={booking} />
 
                     <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-ink-secondary">
                       <span>
@@ -267,9 +395,7 @@ export function MyTravelPlansPage() {
                     </div>
 
                     {booking.special_requests && (
-                      <p className="text-xs text-ink-muted">
-                        Note: {booking.special_requests}
-                      </p>
+                      <p className="text-xs text-ink-muted">Note: {booking.special_requests}</p>
                     )}
                   </div>
 
@@ -300,7 +426,7 @@ export function MyTravelPlansPage() {
                         )}
                       </button>
 
-                      {booking.status === "CONFIRMED" && !isConfirmingCancel && (
+                      {canCancel && !isConfirmingCancel && (
                         <button
                           type="button"
                           onClick={() => setConfirmCancelId(booking.id)}
@@ -308,6 +434,12 @@ export function MyTravelPlansPage() {
                         >
                           Cancel trip
                         </button>
+                      )}
+
+                      {booking.status === "ONGOING" && (
+                        <p className="text-center text-[11px] text-ink-muted">
+                          Trip in progress — cancellation closed
+                        </p>
                       )}
 
                       {isConfirmingCancel && (
@@ -347,22 +479,39 @@ export function MyTravelPlansPage() {
                       </p>
                     )}
                     <div className="grid divide-y divide-line md:grid-cols-2 md:gap-x-8 md:gap-y-4 md:divide-y-0">
-                      {booking.itinerary_days.map((dayItem, idx) => (
-                        <div key={dayItem.day || idx} className="py-3 md:border-t md:border-line md:py-3">
-                          <p className="text-xs font-medium text-ink">
-                            <span className="mr-2 font-mono tabular-nums text-ink-muted">
-                              {String(dayItem.day || idx + 1).padStart(2, "0")}
-                            </span>
-                            {dayItem.title}
-                          </p>
-                          <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                            {dayItem.places_visited.join(" · ")}
-                          </p>
-                          <p className="mt-1.5 text-xs text-ink-muted">
-                            Stay: {dayItem.inn_name} · Meals: {dayItem.meals}
-                          </p>
-                        </div>
-                      ))}
+                      {booking.itinerary_days.map((dayItem, idx) => {
+                        const dayNumber = dayItem.day || idx + 1;
+                        const isToday =
+                          booking.status === "ONGOING" &&
+                          booking.current_trip_day === dayNumber;
+
+                        return (
+                          <div
+                            key={dayNumber}
+                            className={`py-3 md:border-t md:py-3 ${
+                              isToday ? "md:border-accent" : "md:border-line"
+                            }`}
+                          >
+                            <p className="flex items-center gap-2 text-xs font-medium text-ink">
+                              <span className="font-mono tabular-nums text-ink-muted">
+                                {String(dayNumber).padStart(2, "0")}
+                              </span>
+                              <span>{dayItem.title}</span>
+                              {isToday && (
+                                <span className="rounded px-1.5 py-0.5 font-mono text-[10px] font-medium text-accent-link ring-1 ring-accent/30">
+                                  Today
+                                </span>
+                              )}
+                            </p>
+                            <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                              {dayItem.places_visited.join(" · ")}
+                            </p>
+                            <p className="mt-1.5 text-xs text-ink-muted">
+                              Stay: {dayItem.inn_name} · Meals: {dayItem.meals}
+                            </p>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

@@ -129,6 +129,7 @@ export function AgencyDashboardPage() {
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["agency-dashboard", month, statusFilter, search],
     refetchOnWindowFocus: true,
+    refetchInterval: 15_000,
     queryFn: async () => {
       const params: Record<string, string> = {};
       if (month) params.month = month;
@@ -950,6 +951,23 @@ export function AgencyDashboardPage() {
                             </p>
                           )}
 
+                          {p.status === "VERIFIED" &&
+                            activeDrawerBooking.status !== "COMPLETED" &&
+                            drawerRejectPaymentId !== p.id && (
+                              <div className="flex justify-end pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setDrawerRejectPaymentId(p.id);
+                                    setDrawerRejectReason("");
+                                  }}
+                                  className="text-[11px] font-medium text-ink-muted hover:text-red-700 dark:hover:text-red-300"
+                                >
+                                  Revert mismatch
+                                </button>
+                              </div>
+                            )}
+
                           {p.status === "SUBMITTED" && drawerRejectPaymentId !== p.id && (
                             <div className="flex gap-2 pt-1">
                               <button
@@ -1139,8 +1157,8 @@ export function AgencyDashboardPage() {
             {activeDrawerBooking.status === "PENDING_PAYMENT" && (
               <div className="mt-6 space-y-2.5 border-t border-line pt-4">
                 <p className="text-center text-xs text-ink-secondary">
-                  Verify the guest&apos;s initial GPay payment above to confirm seats. Remaining
-                  dues stay tracked until paid in full.
+                  Awaiting the guest&apos;s first Google Pay deposit. Seats confirm automatically as
+                  soon as they submit payment.
                 </p>
                 {confirmAction !== "CANCEL" ? (
                   <button

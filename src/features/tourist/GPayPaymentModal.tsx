@@ -248,6 +248,7 @@ function GPayPaymentModalContent({
       queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
       queryClient.invalidateQueries({ queryKey: ["agency-dashboard"] });
       queryClient.invalidateQueries({ queryKey: ["agency-payments"] });
+      queryClient.invalidateQueries({ queryKey: ["booking-receipt"] });
       onBookingUpdated?.(res.booking);
     },
     onError: (err) => {
@@ -348,7 +349,7 @@ function GPayPaymentModalContent({
           </button>
         </div>
 
-        {/* ANIMATED SUCCESS SCREEN AFTER SUBMIT */}
+        {/* ANIMATED INSTANT-VERIFIED CONFIRMATION SCREEN */}
         {showSuccessView && justSubmitted ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
             <div className="relative flex h-20 w-20 items-center justify-center">
@@ -376,22 +377,20 @@ function GPayPaymentModalContent({
             </div>
 
             <h4 className="mt-5 font-display text-2xl font-normal tracking-tight text-ink">
-              Payment proof submitted
+              Payment verified &amp; recorded
             </h4>
             <p className="mt-1.5 max-w-md text-xs leading-relaxed text-ink-secondary">
-              Your transfer of{" "}
               <span className="font-mono font-medium text-ink">
                 {formatINR(justSubmitted.amount_inr)}
               </span>{" "}
-              has been sent to{" "}
+              has been credited to{" "}
               <span className="font-medium text-ink">
                 {activeBooking.agency_name_snapshot}
               </span>
-              . Once verified in Google Pay, your booking updates and your
-              receipt unlocks automatically.
+              . Your booking is confirmed and your official payment receipt is ready.
             </p>
 
-            {/* Compact Submission Receipt Card */}
+            {/* Instant Verified Receipt Card */}
             <div className="mt-6 w-full max-w-md space-y-2 rounded-xl border border-line bg-subtle/60 p-4 text-left text-xs">
               <div className="flex justify-between gap-2">
                 <span className="text-ink-muted">Installment</span>
@@ -400,6 +399,14 @@ function GPayPaymentModalContent({
                   {formatINR(justSubmitted.amount_inr)}
                 </span>
               </div>
+              {justSubmitted.receipt_number && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-ink-muted">Receipt ID</span>
+                  <span className="font-mono font-medium tabular-nums text-emerald-700 dark:text-emerald-300">
+                    {justSubmitted.receipt_number}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between gap-2">
                 <span className="text-ink-muted">UPI Transaction ID (UTR)</span>
                 <span className="font-mono font-medium tabular-nums text-ink">
@@ -408,16 +415,16 @@ function GPayPaymentModalContent({
               </div>
               <div className="flex justify-between gap-2">
                 <span className="text-ink-muted">Status</span>
-                <span className="font-medium text-amber-800 dark:text-amber-300">
-                  Awaiting agency verification
+                <span className="font-medium text-emerald-700 dark:text-emerald-300">
+                  Verified automatically
                 </span>
               </div>
               <div className="flex justify-between gap-2 border-t border-line pt-2">
-                <span className="text-ink-muted">Remaining balance to pay</span>
+                <span className="text-ink-muted">Remaining balance</span>
                 <span className="font-mono font-medium tabular-nums text-accent-link">
-                  {submittableBalance > 0
-                    ? formatINR(submittableBalance)
-                    : "₹0 (Full amount submitted)"}
+                  {remainingBalance > 0
+                    ? formatINR(remainingBalance)
+                    : "₹0 (Paid in full)"}
                 </span>
               </div>
             </div>
@@ -427,9 +434,18 @@ function GPayPaymentModalContent({
                 <button
                   type="button"
                   onClick={() => setShowSuccessView(false)}
-                  className="min-h-10 flex-1 rounded-lg border border-control bg-card px-4 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
+                  className="min-h-10 rounded-lg border border-control bg-card px-4 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
                 >
                   Pay another piece
+                </button>
+              )}
+              {onViewReceipt && (
+                <button
+                  type="button"
+                  onClick={() => onViewReceipt(activeBooking.id)}
+                  className="min-h-10 rounded-lg border border-emerald-700/30 bg-emerald-50/75 px-4 text-xs font-medium text-emerald-800 transition-colors duration-150 hover:bg-emerald-100/80 dark:border-emerald-400/30 dark:bg-[#192821] dark:text-emerald-300"
+                >
+                  View receipt (PDF)
                 </button>
               )}
               <button
@@ -1079,10 +1095,10 @@ function GPayPaymentModalContent({
                     className="min-h-10 rounded-lg bg-accent px-5 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {submitMutation.isPending
-                      ? "Submitting..."
+                      ? "Confirming..."
                       : isAmountValid
-                        ? `Submit ${formatINR(parsedAmount)} payment proof`
-                        : "Submit payment proof"}
+                        ? `Confirm ${formatINR(parsedAmount)} payment`
+                        : "Confirm payment"}
                   </button>
                 </div>
               </div>

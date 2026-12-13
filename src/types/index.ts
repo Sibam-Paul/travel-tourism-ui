@@ -151,6 +151,7 @@ export interface PaymentRecord {
   utr_number: string;
   proof_image_url: string;
   status: PaymentStatus;
+  auto_verified?: boolean;
   receipt_number: string | null;
   tourist_note: string;
   rejection_reason: string;

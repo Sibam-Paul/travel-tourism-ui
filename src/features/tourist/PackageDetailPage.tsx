@@ -9,6 +9,7 @@ import { computeLinearPrice } from "@/lib/pricing";
 import { DestinationImage } from "@/components/DestinationImage";
 import { FoodBadge } from "@/components/FoodBadge";
 import { GPayPaymentModal } from "@/features/tourist/GPayPaymentModal";
+import { PaymentReceiptModal } from "@/features/tourist/PaymentReceiptModal";
 import type { Booking, FoodChoice, TourPackage } from "@/types";
 
 const MONTH_NAMES = [
@@ -88,6 +89,8 @@ export function PackageDetailPage() {
   const [idempotencyKey] = useState(() => createUuid());
   const [submitError, setSubmitError] = useState("");
   const [createdBooking, setCreatedBooking] = useState<Booking | null>(null);
+  const [receiptBookingId, setReceiptBookingId] = useState<number | null>(null);
+  const [receiptBookingRef, setReceiptBookingRef] = useState<string | null>(null);
   const [customPayNow, setCustomPayNow] = useState<string | null>(null);
 
   const {
@@ -677,9 +680,24 @@ export function PackageDetailPage() {
         initialAmount={isPayNowValid ? payNowNumber.toFixed(2) : undefined}
         cancelLabel="Pay later from My Plans"
         onBookingUpdated={(updated) => setCreatedBooking(updated)}
+        onViewReceipt={(bookingId) => {
+          setReceiptBookingRef(createdBooking?.booking_ref ?? null);
+          setCreatedBooking(null);
+          setReceiptBookingId(bookingId);
+        }}
         onClose={() => {
           const ref = createdBooking?.booking_ref;
           setCreatedBooking(null);
+          navigate(ref ? `/my-plans?booked=${encodeURIComponent(ref)}` : "/my-plans");
+        }}
+      />
+
+      <PaymentReceiptModal
+        bookingId={receiptBookingId}
+        onClose={() => {
+          const ref = receiptBookingRef;
+          setReceiptBookingId(null);
+          setReceiptBookingRef(null);
           navigate(ref ? `/my-plans?booked=${encodeURIComponent(ref)}` : "/my-plans");
         }}
       />

@@ -1,5 +1,6 @@
 // src/features/agency/AgencyPaymentsSection.tsx
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
@@ -7,16 +8,20 @@ import {
   Copy,
   FileText,
   Image as ImageIcon,
+  RotateCcw,
   Smartphone,
   X,
-  XCircle,
 } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
 import { formatINR } from "@/lib/formatters";
-import { Portal } from "@/components/Portal";
-import type { AgencyPaymentsResponse, Booking, PaymentRecord, PaymentStatus } from "@/types";
+import type {
+  AgencyPaymentsResponse,
+  Booking,
+  PaymentRecord,
+  PaymentStatus,
+} from "@/types";
 
-type PaymentFilterTab = "ALL" | "SUBMITTED" | "VERIFIED" | "REJECTED";
+type PaymentFilterTab = "ALL" | "VERIFIED" | "REJECTED" | "SUBMITTED";
 
 interface AgencyPaymentsSectionProps {
   onViewReceipt: (bookingId: number) => void;
@@ -42,8 +47,8 @@ export function AgencyPaymentsSection({
   const queryClient = useQueryClient();
 
   const [tab, setTab] = useState<PaymentFilterTab>("ALL");
-  const [rejectingId, setRejectingId] = useState<number | null>(null);
-  const [rejectReason, setRejectReason] = useState("");
+  const [revertingId, setRevertingId] = useState<number | null>(null);
+  const [revertReason, setRevertReason] = useState("");
   const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);
   const [copiedUtrId, setCopiedUtrId] = useState<number | null>(null);
   const [actionBanner, setActionBanner] = useState<{
@@ -63,7 +68,7 @@ export function AgencyPaymentsSection({
   const { data, isLoading } = useQuery({
     queryKey: ["agency-payments"],
     refetchOnWindowFocus: true,
-    refetchInterval: 30_000,
+    refetchInterval: 15_000,
     queryFn: async () => {
       const res = await api.get<AgencyPaymentsResponse>("/agency/payments/");
       return res.data;
@@ -77,6 +82,7 @@ export function AgencyPaymentsSection({
     queryClient.invalidateQueries({ queryKey: ["booking-receipt"] });
   };
 
+  // Kept only for any legacy SUBMITTED items
   const verifyMutation = useMutation({
     mutationFn: async (paymentId: number) => {
       const res = await api.patch<{
@@ -87,8 +93,6 @@ export function AgencyPaymentsSection({
       return res.data;
     },
     onSuccess: (res) => {
-      setRejectingId(null);
-      setRejectReason("");
       setActionBanner({ type: "ok", text: res.detail });
       invalidatePaymentQueries();
     },
@@ -100,8 +104,14 @@ export function AgencyPaymentsSection({
     },
   });
 
-  const rejectMutation = useMutation({
-    mutationFn: async ({ paymentId, reason }: { paymentId: number; reason: string }) => {
+  const revertMutation = useMutation({
+    mutationFn: async ({
+      paymentId,
+      reason,
+    }: {
+      paymentId: number;
+      reason: string;
+    }) => {
       const res = await api.patch<{
         detail: string;
         payment: PaymentRecord;
@@ -110,31 +120,25 @@ export function AgencyPaymentsSection({
       return res.data;
     },
     onSuccess: (res) => {
-      setRejectingId(null);
-      setRejectReason("");
+      setRevertingId(null);
+      setRevertReason("");
       setActionBanner({ type: "ok", text: res.detail });
       invalidatePaymentQueries();
     },
     onError: (err) => {
       setActionBanner({
         type: "err",
-        text: extractApiError(err, "Could not reject payment."),
+        text: extractApiError(err, "Could not revert payment."),
       });
     },
   });
 
   const allPayments = useMemo(() => data?.payments ?? [], [data?.payments]);
   const summary = data?.summary;
+  const legacyPendingCount = summary?.awaiting_verification_count ?? 0;
 
-  // Keep SUBMITTED items surfaced first under ALL so pending verifications never get buried
   const filteredPayments = useMemo(() => {
-    if (tab === "ALL") {
-      return [...allPayments].sort((a, b) => {
-        if (a.status === "SUBMITTED" && b.status !== "SUBMITTED") return -1;
-        if (b.status === "SUBMITTED" && a.status !== "SUBMITTED") return 1;
-        return 0;
-      });
-    }
+    if (tab === "ALL") return allPayments;
     return allPayments.filter((p) => p.status === tab);
   }, [allPayments, tab]);
 
@@ -158,32 +162,42 @@ export function AgencyPaymentsSection({
     return "border border-line bg-subtle text-ink-secondary";
   };
 
-  const statusLabel = (status: PaymentStatus) => {
-    if (status === "SUBMITTED") return "Awaiting verification";
-    if (status === "VERIFIED") return "Verified";
-    if (status === "REJECTED") return "Rejected";
+  const statusLabel = (p: PaymentRecord) => {
+    if (p.status === "VERIFIED")
+      return p.auto_verified ? "Auto-verified" : "Verified";
+    if (p.status === "REJECTED") return "Reverted";
+    if (p.status === "SUBMITTED") return "Pending";
     return "Refunded";
   };
+
+  const tabs: [PaymentFilterTab, string, number][] = [
+    ["ALL", "All", allPayments.length],
+    ["VERIFIED", "Verified", summary?.verified_count ?? 0],
+    ["REJECTED", "Reverted", summary?.rejected_count ?? 0],
+    ...(legacyPendingCount > 0
+      ? ([
+          ["SUBMITTED", "Pending", legacyPendingCount],
+        ] as [PaymentFilterTab, string, number][])
+      : []),
+  ];
 
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-card">
       {/* Header */}
       <div className="flex flex-col justify-between gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:px-6">
         <div>
-          <div className="flex flex-wrap items-baseline gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="font-display text-xl font-normal tracking-tight text-ink">
               Incoming GPay Payments
             </h2>
-            {(summary?.awaiting_verification_count ?? 0) > 0 && (
-              <span className="rounded-md border border-amber-700/25 bg-amber-50/85 px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-amber-900 dark:border-amber-400/25 dark:bg-[#2A2316] dark:text-amber-200">
-                {summary?.awaiting_verification_count} awaiting ·{" "}
-                {formatINR(summary?.awaiting_verification_amount)}
-              </span>
-            )}
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-700/20 bg-emerald-50/75 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-800 dark:border-emerald-400/20 dark:bg-[#192821] dark:text-emerald-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+              Auto-verified live
+            </span>
           </div>
           <p className="mt-0.5 text-xs text-ink-muted">
-            Match each 12-digit UTR against your Google Pay history to confirm split or full
-            transfers.
+            Tourist GPay transfers verify and deduct automatically. Inspect
+            screenshots, download receipts, or revert any mismatched transfer.
           </p>
         </div>
 
@@ -197,21 +211,14 @@ export function AgencyPaymentsSection({
         </button>
       </div>
 
-      {/* Compact Summary + Filter Bar */}
+      {/* Summary & Filter Track */}
       <div className="flex flex-col justify-between gap-3 border-b border-line bg-subtle/40 px-5 py-3 sm:flex-row sm:items-center sm:px-6">
         <div
           role="tablist"
           aria-label="Filter incoming payments"
           className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg border border-line bg-well p-1"
         >
-          {(
-            [
-              ["ALL", "All", allPayments.length],
-              ["SUBMITTED", "Awaiting review", summary?.awaiting_verification_count ?? 0],
-              ["VERIFIED", "Verified", summary?.verified_count ?? 0],
-              ["REJECTED", "Rejected", summary?.rejected_count ?? 0],
-            ] as [PaymentFilterTab, string, number][]
-          ).map(([key, label, count]) => (
+          {tabs.map(([key, label, count]) => (
             <button
               key={key}
               type="button"
@@ -226,7 +233,9 @@ export function AgencyPaymentsSection({
             >
               {label}
               {count > 0 && (
-                <span className="ml-1.5 font-mono tabular-nums text-ink-muted">{count}</span>
+                <span className="ml-1.5 font-mono tabular-nums text-ink-muted">
+                  {count}
+                </span>
               )}
             </button>
           ))}
@@ -234,17 +243,19 @@ export function AgencyPaymentsSection({
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-ink-secondary">
           <span>
-            Verified:{" "}
+            Verified collected:{" "}
             <strong className="font-medium text-emerald-700 dark:text-emerald-300">
               {formatINR(summary?.verified_total_amount)}
             </strong>
           </span>
-          <span>
-            Pending:{" "}
-            <strong className="font-medium text-amber-800 dark:text-amber-300">
-              {formatINR(summary?.awaiting_verification_amount)}
-            </strong>
-          </span>
+          {(summary?.rejected_count ?? 0) > 0 && (
+            <span>
+              Reverted:{" "}
+              <strong className="font-medium text-red-700 dark:text-red-300">
+                {summary?.rejected_count}
+              </strong>
+            </span>
+          )}
         </div>
       </div>
 
@@ -269,7 +280,7 @@ export function AgencyPaymentsSection({
         </div>
       )}
 
-      {/* Payment Ledger Rows */}
+      {/* Payment Ledger */}
       {isLoading ? (
         <div className="space-y-3 p-5">
           <div className="h-16 rounded-xl bg-subtle" />
@@ -277,16 +288,20 @@ export function AgencyPaymentsSection({
       ) : filteredPayments.length === 0 ? (
         <div className="p-8 text-center text-xs text-ink-muted">
           {tab === "ALL"
-            ? "No Google Pay transfers submitted yet. Tourist UTR proofs appear here as soon as guests pay."
-            : `No ${statusLabel(tab as PaymentStatus).toLowerCase()} payments right now.`}
+            ? "No Google Pay transfers recorded yet. Payments appear here automatically as soon as guests pay."
+            : "No payments in this view right now."}
         </div>
       ) : (
         <div className="divide-y divide-line">
           {filteredPayments.map((p) => {
-            const isRejectingThis = rejectingId === p.id;
+            const isRevertingThis = revertingId === p.id;
+            const canRevert =
+              (p.status === "VERIFIED" || p.status === "SUBMITTED") &&
+              p.booking_status !== "COMPLETED";
             const isMutating =
               (verifyMutation.isPending && verifyMutation.variables === p.id) ||
-              (rejectMutation.isPending && rejectMutation.variables?.paymentId === p.id);
+              (revertMutation.isPending &&
+                revertMutation.variables?.paymentId === p.id);
 
             return (
               <div key={p.id} className="space-y-3 p-5 sm:px-6">
@@ -305,7 +320,7 @@ export function AgencyPaymentsSection({
                           p.status
                         )}`}
                       >
-                        {statusLabel(p.status)}
+                        {statusLabel(p)}
                       </span>
                       {p.receipt_number && (
                         <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
@@ -316,7 +331,9 @@ export function AgencyPaymentsSection({
 
                     <p className="truncate text-sm font-medium text-ink">
                       {p.sender_name || "Tourist"} ·{" "}
-                      <span className="font-normal text-ink-secondary">{p.package_title}</span>
+                      <span className="font-normal text-ink-secondary">
+                        {p.package_title}
+                      </span>
                     </p>
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-ink-muted">
@@ -345,9 +362,15 @@ export function AgencyPaymentsSection({
                       >
                         <span>UTR {p.utr_number}</span>
                         {copiedUtrId === p.id ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-600" strokeWidth={1.5} />
+                          <Check
+                            className="h-3.5 w-3.5 text-emerald-600"
+                            strokeWidth={1.5}
+                          />
                         ) : (
-                          <Copy className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.5} />
+                          <Copy
+                            className="h-3.5 w-3.5 text-ink-muted"
+                            strokeWidth={1.5}
+                          />
                         )}
                       </button>
 
@@ -363,24 +386,26 @@ export function AgencyPaymentsSection({
                       )}
 
                       <span className="font-mono text-[11px] text-ink-muted">
-                        Submitted {formatTimestamp(p.submitted_at)}
+                        Paid {formatTimestamp(p.submitted_at)}
                       </span>
                     </div>
 
                     {p.tourist_note && (
                       <p className="text-xs text-ink-secondary">
-                        <span className="font-medium text-ink">Guest note:</span> {p.tourist_note}
+                        <span className="font-medium text-ink">Guest note:</span>{" "}
+                        {p.tourist_note}
                       </p>
                     )}
 
                     {p.status === "REJECTED" && p.rejection_reason && (
                       <p className="text-xs text-red-700 dark:text-red-300">
-                        <span className="font-medium">Rejected reason:</span> {p.rejection_reason}
+                        <span className="font-medium">Reverted reason:</span>{" "}
+                        {p.rejection_reason}
                       </p>
                     )}
                   </div>
 
-                  {/* Right: Amount & Verification Controls */}
+                  {/* Right: Amount & Actions */}
                   <div className="flex flex-col items-start gap-2.5 border-t border-line pt-3 lg:items-end lg:border-t-0 lg:pt-0">
                     <div className="lg:text-right">
                       <p className="font-mono text-lg font-medium tabular-nums text-ink">
@@ -391,76 +416,86 @@ export function AgencyPaymentsSection({
                       </p>
                     </div>
 
-                    {p.status === "SUBMITTED" && !isRejectingThis && (
-                      <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {p.status === "SUBMITTED" && (
                         <button
                           type="button"
                           disabled={isMutating}
                           onClick={() => verifyMutation.mutate(p.id)}
-                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-50"
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-50"
                         >
-                          <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                          <span>{isMutating ? "Verifying..." : "Verify & confirm"}</span>
+                          <CheckCircle2
+                            className="h-3.5 w-3.5"
+                            strokeWidth={1.5}
+                          />
+                          <span>Verify</span>
                         </button>
+                      )}
+
+                      {p.status === "VERIFIED" && (
+                        <button
+                          type="button"
+                          onClick={() => onViewReceipt(p.booking_id)}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-control bg-card px-3 py-1.5 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
+                        >
+                          <FileText
+                            className="h-3.5 w-3.5 text-accent-link"
+                            strokeWidth={1.5}
+                          />
+                          <span>View receipt</span>
+                        </button>
+                      )}
+
+                      {canRevert && !isRevertingThis && (
                         <button
                           type="button"
                           disabled={isMutating}
                           onClick={() => {
-                            setRejectingId(p.id);
-                            setRejectReason("");
+                            setRevertingId(p.id);
+                            setRevertReason("");
                             setActionBanner(null);
                           }}
-                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-red-700/25 bg-red-50/75 px-3 py-1.5 text-xs font-medium text-red-800 transition-colors duration-150 hover:bg-red-100/80 dark:border-red-400/25 dark:bg-[#291B1A] dark:text-red-300"
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors duration-150 hover:border-red-700/30 hover:text-red-700 dark:hover:text-red-300"
+                          title="Revert this payment if it did not arrive in your Google Pay account"
                         >
-                          <XCircle className="h-3.5 w-3.5" strokeWidth={1.5} />
-                          <span>Reject</span>
+                          <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          <span>Revert</span>
                         </button>
-                      </div>
-                    )}
-
-                    {p.status === "VERIFIED" && (
-                      <button
-                        type="button"
-                        onClick={() => onViewReceipt(p.booking_id)}
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-control bg-card px-3 py-1.5 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
-                      >
-                        <FileText className="h-3.5 w-3.5 text-accent-link" strokeWidth={1.5} />
-                        <span>View receipt</span>
-                      </button>
-                    )}
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                {/* Inline Rejection Reason Form */}
-                {isRejectingThis && (
+                {/* Inline Mismatch Reversal Form */}
+                {isRevertingThis && (
                   <div className="flex flex-col gap-2 rounded-xl border border-red-700/25 bg-red-50/60 p-3 sm:flex-row sm:items-center dark:border-red-400/25 dark:bg-[#291B1A]">
                     <input
                       type="text"
                       maxLength={280}
-                      value={rejectReason}
-                      onChange={(e) => setRejectReason(e.target.value)}
-                      placeholder="Reason shown to tourist (e.g., UTR not received in GPay yet)"
+                      value={revertReason}
+                      onChange={(e) => setRevertReason(e.target.value)}
+                      placeholder="Reason for reverting (e.g., UTR not received in Google Pay statement)"
                       className="min-h-9 flex-1 rounded-lg border border-control bg-input px-3 py-1.5 text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
                     />
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        disabled={isMutating || !rejectReason.trim()}
+                        disabled={isMutating || !revertReason.trim()}
                         onClick={() =>
-                          rejectMutation.mutate({
+                          revertMutation.mutate({
                             paymentId: p.id,
-                            reason: rejectReason.trim(),
+                            reason: revertReason.trim(),
                           })
                         }
                         className="min-h-9 rounded-lg bg-red-700 px-3.5 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-50"
                       >
-                        {isMutating ? "Rejecting..." : "Confirm reject"}
+                        {isMutating ? "Reverting..." : "Confirm revert"}
                       </button>
                       <button
                         type="button"
                         onClick={() => {
-                          setRejectingId(null);
-                          setRejectReason("");
+                          setRevertingId(null);
+                          setRevertReason("");
                         }}
                         className="min-h-9 rounded-lg border border-control bg-card px-3 text-xs font-medium text-ink hover:bg-subtle"
                       >
@@ -475,14 +510,14 @@ export function AgencyPaymentsSection({
         </div>
       )}
 
-      {/* GPay Screenshot Lightbox */}
-      {proofPreviewUrl && (
-        <Portal>
+      {/* Portaled GPay Screenshot Lightbox */}
+      {proofPreviewUrl &&
+        createPortal(
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Payment screenshot preview"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-[2px]"
             onClick={() => setProofPreviewUrl(null)}
           >
             <div
@@ -490,7 +525,9 @@ export function AgencyPaymentsSection({
               onClick={(e) => e.stopPropagation()}
             >
               <div className="mb-2 flex items-center justify-between gap-2 px-1">
-                <span className="text-xs font-medium text-ink">Tourist GPay Payment Proof</span>
+                <span className="text-xs font-medium text-ink">
+                  Tourist GPay Payment Proof
+                </span>
                 <button
                   type="button"
                   onClick={() => setProofPreviewUrl(null)}
@@ -506,9 +543,9 @@ export function AgencyPaymentsSection({
                 className="max-h-[78dvh] w-full rounded-xl bg-subtle object-contain"
               />
             </div>
-          </div>
-        </Portal>
-      )}
+          </div>,
+          document.body
+        )}
     </section>
   );
 }

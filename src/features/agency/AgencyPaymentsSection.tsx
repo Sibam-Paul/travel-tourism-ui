@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
 import { formatINR } from "@/lib/formatters";
+import { softRefresh } from "@/lib/sync";
 import type {
   AgencyPaymentsResponse,
   Booking,
@@ -67,20 +68,11 @@ export function AgencyPaymentsSection({
 
   const { data, isLoading } = useQuery({
     queryKey: ["agency-payments"],
-    refetchOnWindowFocus: true,
-    refetchInterval: 15_000,
     queryFn: async () => {
       const res = await api.get<AgencyPaymentsResponse>("/agency/payments/");
       return res.data;
     },
   });
-
-  const invalidatePaymentQueries = () => {
-    queryClient.invalidateQueries({ queryKey: ["agency-payments"] });
-    queryClient.invalidateQueries({ queryKey: ["agency-dashboard"] });
-    queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
-    queryClient.invalidateQueries({ queryKey: ["booking-receipt"] });
-  };
 
   // Kept only for any legacy SUBMITTED items
   const verifyMutation = useMutation({
@@ -94,7 +86,7 @@ export function AgencyPaymentsSection({
     },
     onSuccess: (res) => {
       setActionBanner({ type: "ok", text: res.detail });
-      invalidatePaymentQueries();
+      void softRefresh(queryClient, "PAYMENT_MUTATION");
     },
     onError: (err) => {
       setActionBanner({
@@ -123,7 +115,7 @@ export function AgencyPaymentsSection({
       setRevertingId(null);
       setRevertReason("");
       setActionBanner({ type: "ok", text: res.detail });
-      invalidatePaymentQueries();
+      void softRefresh(queryClient, "PAYMENT_MUTATION");
     },
     onError: (err) => {
       setActionBanner({

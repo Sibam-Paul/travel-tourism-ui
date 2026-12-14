@@ -10,6 +10,7 @@ import {
   Mail,
   Phone,
   Play,
+  RefreshCw,
   Search,
   Smartphone,
   Star,
@@ -18,7 +19,12 @@ import {
 } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
 import { formatDate, formatINR } from "@/lib/formatters";
+import {
+  AGENCY_MANIFEST_MONTH_OPTIONS,
+  BOOKING_STATUS_OPTIONS,
+} from "@/lib/selectOptions";
 import { softRefresh } from "@/lib/sync";
+import { AppSelect } from "@/components/AppSelect";
 import { FoodBadge } from "@/components/FoodBadge";
 import { Portal } from "@/components/Portal";
 import { AgencyPlansSection } from "@/features/agency/AgencyPlansSection";
@@ -31,22 +37,6 @@ import type {
   BookingStatus,
   PaymentRecord,
 } from "@/types";
-
-const MONTHS = [
-  "",
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
 
 interface AgencyDashboardResponse {
   agency: {
@@ -119,10 +109,8 @@ export function AgencyDashboardPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectedBooking, receiptBookingId]);
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: ["agency-dashboard", month, statusFilter, search],
-    refetchOnWindowFocus: true,
-    refetchInterval: 15_000,
     queryFn: async () => {
       const params: Record<string, string> = {};
       if (month) params.month = month;
@@ -370,6 +358,19 @@ export function AgencyDashboardPage() {
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
           <button
             type="button"
+            onClick={() => void softRefresh(queryClient, "PAYMENT_MUTATION")}
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-control bg-card px-3 py-2 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle active:scale-[0.99] sm:min-h-10"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 text-ink-muted ${isFetching ? "animate-spin" : ""}`}
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+            <span>Refresh</span>
+          </button>
+
+          <button
+            type="button"
             onClick={focusPaymentProfile}
             className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-control bg-card px-3 py-2 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle active:scale-[0.99] sm:min-h-10 sm:px-3.5"
           >
@@ -381,7 +382,7 @@ export function AgencyDashboardPage() {
             type="button"
             disabled={bookings.length === 0}
             onClick={exportCsv}
-            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover active:scale-[0.99] disabled:opacity-40 sm:min-h-10 sm:px-4"
+            className="col-span-2 inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover active:scale-[0.99] disabled:opacity-40 sm:col-span-1 sm:min-h-10 sm:px-4"
           >
             <Download className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             <span>Export CSV</span>
@@ -506,42 +507,24 @@ export function AgencyDashboardPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 sm:col-span-6">
-            <div>
-              <label htmlFor="agency-manifest-month" className="sr-only">
-                Filter by travel month
-              </label>
-              <select
-                id="agency-manifest-month"
-                value={month}
-                onChange={(e) => setMonth(e.target.value)}
-                className="min-h-11 w-full rounded-lg border border-line bg-input py-2 pl-3 pr-8 text-base text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none sm:text-sm lg:min-h-10"
-              >
-                {MONTHS.map((m) => (
-                  <option key={m || "all"} value={m}>
-                    {m || "All months"}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="agency-manifest-status" className="sr-only">
-                Filter by booking status
-              </label>
-              <select
-                id="agency-manifest-status"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="min-h-11 w-full rounded-lg border border-line bg-input py-2 pl-3 pr-8 text-base text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none sm:text-sm lg:min-h-10"
-              >
-                <option value="">All statuses</option>
-                <option value="PENDING_PAYMENT">Pending Payment</option>
-                <option value="CONFIRMED">Will Begin</option>
-                <option value="ONGOING">Ongoing</option>
-                <option value="COMPLETED">Completed</option>
-                <option value="CANCELLED">Cancelled</option>
-              </select>
-            </div>
+            <AppSelect
+              id="agency-manifest-month"
+              ariaLabel="Filter by travel month"
+              sheetTitle="Filter by travel month"
+              compactMobile
+              value={month}
+              onChange={setMonth}
+              options={AGENCY_MANIFEST_MONTH_OPTIONS}
+            />
+            <AppSelect
+              id="agency-manifest-status"
+              ariaLabel="Filter by booking status"
+              sheetTitle="Filter by booking status"
+              compactMobile
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={BOOKING_STATUS_OPTIONS}
+            />
           </div>
         </div>
 

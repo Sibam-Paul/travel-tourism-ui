@@ -16,7 +16,9 @@ import {
 import { api, extractApiError } from "@/lib/api";
 import { resolveDestinationImage } from "@/lib/destinationImages";
 import { formatINR } from "@/lib/formatters";
+import { PLAN_FOOD_OPTIONS } from "@/lib/selectOptions";
 import { softRefresh } from "@/lib/sync";
+import { AppSelect } from "@/components/AppSelect";
 import { FoodBadge } from "@/components/FoodBadge";
 import { Portal } from "@/components/Portal";
 import {
@@ -56,9 +58,6 @@ type CatalogTab = "PACKAGES" | "DESTINATIONS" | "AGENCIES";
 
 const INPUT_CLS =
   "min-h-11 w-full rounded-lg border border-control bg-input px-3 py-2 text-base text-ink placeholder:text-ink-muted transition-colors duration-150 focus:border-accent focus:outline-none sm:min-h-10 sm:text-sm";
-
-const SELECT_CLS =
-  "min-h-11 w-full rounded-lg border border-control bg-input py-2 pl-3 pr-9 text-base text-ink transition-colors duration-150 focus:border-accent focus:outline-none sm:min-h-10 sm:text-sm";
 
 const LABEL_CLS = "block text-xs font-medium text-ink-secondary";
 
@@ -156,7 +155,6 @@ export function AdminCatalogPage() {
 
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: ["admin-catalog-summary"],
-    refetchOnWindowFocus: true,
     queryFn: async () => {
       const res = await api.get<AdminCatalogSummaryResponse>("/admin/catalog/summary/");
       return res.data;
@@ -935,16 +933,19 @@ export function AdminCatalogPage() {
               </div>
 
               <div>
-                <label className={LABEL_CLS}>Meal option *</label>
-                <select
-                  value={pkgFood}
-                  onChange={(e) => setPkgFood(e.target.value as FoodOption)}
-                  className={`${SELECT_CLS} mt-1.5`}
-                >
-                  <option value="BOTH">Veg &amp; Non-Veg</option>
-                  <option value="VEG">Pure Veg Only</option>
-                  <option value="NON_VEG">Non-Veg</option>
-                </select>
+                <label htmlFor="admin-pkg-food" className={LABEL_CLS}>
+                  Meal option *
+                </label>
+                <div className="mt-1.5">
+                  <AppSelect
+                    id="admin-pkg-food"
+                    ariaLabel="Meal option"
+                    sheetTitle="Meal option"
+                    value={pkgFood}
+                    onChange={(val) => setPkgFood(val as FoodOption)}
+                    options={PLAN_FOOD_OPTIONS}
+                  />
+                </div>
               </div>
 
               <div>

@@ -36,12 +36,15 @@ const DOMAIN_QUERY_KEYS: Record<SyncDomain, string[][]> = {
     ["destination-packages"],
     ["packages"],
     ["agency-plans"],
+    ["agency-my-packages"],
     ["agency-dashboard"],
   ],
   ADMIN_USER_MUTATION: [
     ["admin-users"],
+    ["admin-users-summary"],
     ["admin-overview"],
     ["admin-catalog-summary"],
+    ["admin-agencies"],
   ],
 };
 

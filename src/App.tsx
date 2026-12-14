@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { api, subscribeSlowServer } from "@/lib/api";
 import { AuthProvider, getHomeRouteForRole, useAuth } from "@/context/AuthContext";
 import { ThemeProvider } from "@/context/ThemeContext";
@@ -8,7 +7,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Navbar } from "@/components/Navbar";
 import { SyncIndicator } from "@/components/SyncIndicator";
 import { AuthPage } from "@/features/auth/AuthPage";
-import { ExploreDestinationsPage } from "@/features/tourist/ExploreDestinationsPage";
+import { ExplorePage } from "@/features/tourist/ExplorePage";
 import type { UserRole } from "@/types";
 
 const DestinationMarketplacePage = lazy(() =>
@@ -46,17 +45,6 @@ const AdminCatalogPage = lazy(() =>
     default: m.AdminCatalogPage,
   }))
 );
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 60_000,
-      retry: 1,
-      refetchOnWindowFocus: false,
-      refetchOnReconnect: false,
-    },
-  },
-});
 
 function RouteFallback() {
   return (
@@ -111,108 +99,106 @@ export default function App() {
   return (
     <ErrorBoundary>
       <ThemeProvider>
-        <QueryClientProvider client={queryClient}>
-          <SyncIndicator />
-          <AuthProvider>
-            <BrowserRouter>
-              {serverWaking && (
-                <div
-                  role="status"
-                  className="border-b border-line bg-subtle px-4 py-2 text-center text-xs font-medium text-ink-secondary"
-                >
-                  Waking up API server (cold start takes 20 to 40s on first request)
-                </div>
-              )}
-              <Routes>
-                <Route path="/login" element={<AuthRouteShell />} />
+        <SyncIndicator />
+        <AuthProvider>
+          <BrowserRouter>
+            {serverWaking && (
+              <div
+                role="status"
+                className="border-b border-line bg-subtle px-4 py-2 text-center text-xs font-medium text-ink-secondary"
+              >
+                Waking up API server (cold start takes 20 to 40s on first request)
+              </div>
+            )}
+            <Routes>
+              <Route path="/login" element={<AuthRouteShell />} />
 
-                {/* Tourist Storefront */}
-                <Route
-                  path="/explore"
-                  element={
-                    <RoleRoute allowedRole="TOURIST">
-                      <ExploreDestinationsPage />
-                    </RoleRoute>
-                  }
-                />
-                <Route
-                  path="/destinations/:slug"
-                  element={
-                    <RoleRoute allowedRole="TOURIST">
-                      <DestinationMarketplacePage />
-                    </RoleRoute>
-                  }
-                />
-                <Route
-                  path="/packages/:id"
-                  element={
-                    <RoleRoute allowedRole="TOURIST">
-                      <PackageDetailPage />
-                    </RoleRoute>
-                  }
-                />
-                <Route
-                  path="/my-plans"
-                  element={
-                    <RoleRoute allowedRole="TOURIST">
-                      <MyTravelPlansPage />
-                    </RoleRoute>
-                  }
-                />
+              {/* Tourist Storefront */}
+              <Route
+                path="/explore"
+                element={
+                  <RoleRoute allowedRole="TOURIST">
+                    <ExplorePage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/destinations/:slug"
+                element={
+                  <RoleRoute allowedRole="TOURIST">
+                    <DestinationMarketplacePage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/packages/:id"
+                element={
+                  <RoleRoute allowedRole="TOURIST">
+                    <PackageDetailPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/my-plans"
+                element={
+                  <RoleRoute allowedRole="TOURIST">
+                    <MyTravelPlansPage />
+                  </RoleRoute>
+                }
+              />
 
-                {/* Agency Operations */}
-                <Route
-                  path="/agency/dashboard"
-                  element={
-                    <RoleRoute allowedRole="AGENCY">
-                      <AgencyDashboardPage />
-                    </RoleRoute>
-                  }
-                />
+              {/* Agency Operations */}
+              <Route
+                path="/agency/dashboard"
+                element={
+                  <RoleRoute allowedRole="AGENCY">
+                    <AgencyDashboardPage />
+                  </RoleRoute>
+                }
+              />
 
-                {/* Platform Admin CMS */}
-                <Route
-                  path="/admin"
-                  element={<Navigate to="/admin/dashboard" replace />}
-                />
-                <Route
-                  path="/admin/dashboard"
-                  element={
-                    <RoleRoute allowedRole="ADMIN">
-                      <AdminOverviewPage />
-                    </RoleRoute>
-                  }
-                />
-                <Route
-                  path="/admin/catalog"
-                  element={
-                    <RoleRoute allowedRole="ADMIN">
-                      <AdminCatalogPage />
-                    </RoleRoute>
-                  }
-                />
-                <Route
-                  path="/admin/users"
-                  element={
-                    <RoleRoute allowedRole="ADMIN">
-                      <AdminUsersPage />
-                    </RoleRoute>
-                  }
-                />
-                <Route
-                  path="/admin/destinations"
-                  element={<Navigate to="/admin/catalog" replace />}
-                />
-                <Route
-                  path="/admin/packages"
-                  element={<Navigate to="/admin/catalog" replace />}
-                />
+              {/* Platform Admin CMS */}
+              <Route
+                path="/admin"
+                element={<Navigate to="/admin/dashboard" replace />}
+              />
+              <Route
+                path="/admin/dashboard"
+                element={
+                  <RoleRoute allowedRole="ADMIN">
+                    <AdminOverviewPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/admin/catalog"
+                element={
+                  <RoleRoute allowedRole="ADMIN">
+                    <AdminCatalogPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/admin/users"
+                element={
+                  <RoleRoute allowedRole="ADMIN">
+                    <AdminUsersPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/admin/destinations"
+                element={<Navigate to="/admin/catalog" replace />}
+              />
+              <Route
+                path="/admin/packages"
+                element={<Navigate to="/admin/catalog" replace />}
+              />
 
-                <Route path="*" element={<Navigate to="/login" replace />} />
-              </Routes>
-            </BrowserRouter>
-          </AuthProvider>
-        </QueryClientProvider>
+              <Route path="*" element={<Navigate to="/login" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </AuthProvider>
       </ThemeProvider>
     </ErrorBoundary>
   );

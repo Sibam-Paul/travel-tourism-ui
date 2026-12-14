@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus, RefreshCw, Search } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
 import { formatDate, formatINR } from "@/lib/formatters";
+import { BOOKING_STATUS_OPTIONS } from "@/lib/selectOptions";
+import { AppSelect } from "@/components/AppSelect";
 import { FoodBadge } from "@/components/FoodBadge";
 import type { AdminUsersResponse, Booking, BookingStatus } from "@/types";
 
@@ -278,21 +280,15 @@ export function AdminOverviewPage() {
               />
             </div>
 
-            <div>
-              <label htmlFor="admin-bookings-status" className="sr-only">
-                Filter bookings by status
-              </label>
-              <select
+            <div className="sm:w-44">
+              <AppSelect
                 id="admin-bookings-status"
+                ariaLabel="Filter bookings by status"
+                sheetTitle="Booking status"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="min-h-10 w-full rounded-lg border border-line bg-input py-2 pl-3 pr-9 text-xs text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none sm:w-auto"
-              >
-                <option value="">All statuses</option>
-                <option value="CONFIRMED">Confirmed</option>
-                <option value="COMPLETED">Completed</option>
-                <option value="CANCELLED">Cancelled</option>
-              </select>
+                onChange={setStatusFilter}
+                options={BOOKING_STATUS_OPTIONS}
+              />
             </div>
           </div>
         </div>

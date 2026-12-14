@@ -6,6 +6,11 @@ import { ArrowLeft, ArrowRight, Star } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
 import { resolveDestinationImage } from "@/lib/destinationImages";
 import { formatINR } from "@/lib/formatters";
+import {
+  AGENCY_MANIFEST_MONTH_OPTIONS,
+  MEAL_FILTER_OPTIONS,
+} from "@/lib/selectOptions";
+import { AppSelect } from "@/components/AppSelect";
 import { FoodBadge } from "@/components/FoodBadge";
 import type { AgencySummary, Destination, TourPackage } from "@/types";
 
@@ -216,68 +221,68 @@ export function DestinationMarketplacePage() {
       </section>
 
       {/* Filter Strip */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-        <select
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+        <AppSelect
+          ariaLabel="Filter by travel month"
+          sheetTitle="Travel month"
+          compactMobile
           value={month}
-          onChange={(e) => setMonth(e.target.value)}
-          aria-label="Filter by travel month"
-          className="min-h-11 rounded-lg border border-line bg-input py-2 pl-3 pr-9 text-xs text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none lg:min-h-10"
-        >
-          <option value="">All months</option>
-          {MONTHS.map((m) => (
-            <option key={m} value={m}>
-              Month: {m}
-            </option>
-          ))}
-        </select>
+          onChange={setMonth}
+          options={AGENCY_MANIFEST_MONTH_OPTIONS}
+        />
 
-        <select
+        <AppSelect
+          ariaLabel="Filter by meal option"
+          sheetTitle="Meal preference"
+          compactMobile
           value={food}
-          onChange={(e) => setFood(e.target.value)}
-          aria-label="Filter by meal option"
-          className="min-h-11 rounded-lg border border-line bg-input py-2 pl-3 pr-9 text-xs text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none lg:min-h-10"
-        >
-          <option value="">All meal types</option>
-          <option value="VEG">Pure Veg</option>
-          <option value="NON_VEG">Non-Veg</option>
-          <option value="BOTH">Veg &amp; Non-Veg</option>
-        </select>
+          onChange={setFood}
+          options={MEAL_FILTER_OPTIONS}
+        />
 
-        <select
+        <AppSelect
+          ariaLabel="Filter by per-person budget"
+          sheetTitle="Budget per person"
+          compactMobile
           value={budget}
-          onChange={(e) => setBudget(e.target.value)}
-          aria-label="Filter by per-person budget"
-          className="min-h-11 rounded-lg border border-line bg-input py-2 pl-3 pr-9 text-xs text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none lg:min-h-10"
-        >
-          <option value="">Any budget</option>
-          <option value="affordable">Under ₹30,000</option>
-          <option value="mid">₹30,000 – ₹45,000</option>
-          <option value="premium">Above ₹45,000</option>
-        </select>
+          onChange={setBudget}
+          options={[
+            { value: "", label: "Any budget", shortLabel: "Budget" },
+            { value: "affordable", label: "Under ₹30,000", shortLabel: "< ₹30k" },
+            { value: "mid", label: "₹30,000 – ₹45,000", shortLabel: "₹30k–45k" },
+            { value: "premium", label: "Above ₹45,000", shortLabel: "₹45k+" },
+          ]}
+        />
 
-        <select
+        <AppSelect
+          ariaLabel="Minimum duration"
+          sheetTitle="Minimum duration"
+          compactMobile
           value={minDays}
-          onChange={(e) => setMinDays(e.target.value)}
-          aria-label="Minimum duration"
-          className="min-h-11 rounded-lg border border-line bg-input py-2 pl-3 pr-9 text-xs text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none lg:min-h-10"
-        >
-          <option value="5">5+ Days</option>
-          <option value="6">6+ Days</option>
-          <option value="7">7+ Days</option>
-        </select>
+          onChange={setMinDays}
+          options={[
+            { value: "5", label: "5+ Days", shortLabel: "5+ Days" },
+            { value: "6", label: "6+ Days", shortLabel: "6+ Days" },
+            { value: "7", label: "7+ Days", shortLabel: "7+ Days" },
+          ]}
+        />
 
-        <select
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
-          aria-label="Sort agency plans"
-          className="min-h-11 rounded-lg border border-line bg-input py-2 pl-3 pr-9 text-xs text-ink transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none sm:col-span-2 lg:col-span-1 lg:min-h-10"
-        >
-          <option value="price_asc">Price: Low to high</option>
-          <option value="price_desc">Price: High to low</option>
-          <option value="rating_desc">Rating: High to low</option>
-          <option value="days_asc">Duration: Shortest first</option>
-          <option value="days_desc">Duration: Longest first</option>
-        </select>
+        <div className="col-span-2 sm:col-span-2 lg:col-span-1">
+          <AppSelect
+            ariaLabel="Sort agency plans"
+            sheetTitle="Sort plans"
+            compactMobile
+            value={sort}
+            onChange={setSort}
+            options={[
+              { value: "price_asc", label: "Price: Low to high", shortLabel: "Price ↑" },
+              { value: "price_desc", label: "Price: High to low", shortLabel: "Price ↓" },
+              { value: "rating_desc", label: "Rating: High to low", shortLabel: "Top rated" },
+              { value: "days_asc", label: "Duration: Shortest first", shortLabel: "Shortest" },
+              { value: "days_desc", label: "Duration: Longest first", shortLabel: "Longest" },
+            ]}
+          />
+        </div>
       </div>
 
       {/* Agency Comparison Dossiers */}

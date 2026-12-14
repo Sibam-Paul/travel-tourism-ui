@@ -143,17 +143,6 @@ export function MyTravelPlansPage() {
     refetch,
   } = useQuery({
     queryKey: ["my-bookings"],
-    refetchOnWindowFocus: true,
-    refetchInterval: (query) => {
-      const list = query.state.data ?? [];
-      const hasLive = list.some(
-        (b) =>
-          b.status === "PENDING_PAYMENT" ||
-          b.status === "CONFIRMED" ||
-          b.status === "ONGOING"
-      );
-      return hasLive ? 20_000 : false;
-    },
     queryFn: async () => {
       const res = await api.get<Booking[]>("/bookings/");
       return res.data;

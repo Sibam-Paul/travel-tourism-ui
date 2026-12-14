@@ -3,6 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, Upload, X } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
+import { PLAN_FOOD_OPTIONS } from "@/lib/selectOptions";
+import { softRefresh } from "@/lib/sync";
+import { AppSelect } from "@/components/AppSelect";
 import { Portal } from "@/components/Portal";
 import type {
   AgencyDestinationOption,
@@ -283,12 +286,8 @@ function AgencyPlanDrawerContent({
       const res = await api.post<TourPackage>("/agency/packages/", payload);
       return res.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["agency-my-packages"] });
-      queryClient.invalidateQueries({ queryKey: ["agency-dashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["destinations"] });
-      queryClient.invalidateQueries({ queryKey: ["destination-packages"] });
-      queryClient.invalidateQueries({ queryKey: ["packages"] });
+    onSuccess: async () => {
+      await softRefresh(queryClient, "CATALOG_MUTATION");
       onClose();
     },
     onError: (err) => {
@@ -327,18 +326,20 @@ function AgencyPlanDrawerContent({
   return (
     <Portal>
       <div
-        className="fixed inset-0 z-50 flex justify-end bg-black/50"
+        className="animate-sheet-fade fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-[2px] md:items-stretch md:justify-end"
         onClick={onClose}
       >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="agency-plan-drawer-title"
-        className="flex h-full max-h-[100dvh] w-full max-w-2xl flex-col border-l border-line bg-card shadow-2xl"
+        className="animate-sheet-up flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-line bg-card shadow-2xl md:h-full md:max-h-[100dvh] md:max-w-2xl md:rounded-none md:border-l md:border-t-0"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-control md:hidden" />
+
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-line px-6 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
           <div className="min-w-0">
             <p className="text-xs font-medium text-accent-link">
               {isEdit ? "Edit tour plan" : "Publish new tour plan"}
@@ -361,8 +362,8 @@ function AgencyPlanDrawerContent({
         </div>
 
         {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
-          <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
             {formError && (
               <div
                 role="alert"
@@ -375,25 +376,22 @@ function AgencyPlanDrawerContent({
             {/* Core Identity */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <label htmlFor="plan-dest" className="block text-xs font-medium text-ink-secondary">
+                <label htmlFor="plan-destination" className="block text-xs font-medium text-ink-secondary">
                   Destination
                 </label>
-                <select
-                  id="plan-dest"
-                  value={resolvedDestinationId}
+                <AppSelect
+                  id="plan-destination"
+                  ariaLabel="Destination"
+                  sheetTitle="Select destination"
                   disabled={isDestinationLocked || loadingDestinations}
-                  onChange={(e) => handleDestinationChange(e.target.value)}
-                  className="min-h-10 w-full rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink transition-colors duration-150 focus:border-accent focus:outline-none disabled:opacity-60"
-                >
-                  <option value="">
-                    {loadingDestinations ? "Loading approved places..." : "Select destination"}
-                  </option>
-                  {destinations.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} ({d.state})
-                    </option>
-                  ))}
-                </select>
+                  value={resolvedDestinationId}
+                  onChange={handleDestinationChange}
+                  placeholder={loadingDestinations ? "Loading approved places..." : "Select destination"}
+                  options={destinations.map((d) => ({
+                    value: String(d.id),
+                    label: `${d.name} (${d.state})`,
+                  }))}
+                />
                 {isDestinationLocked && (
                   <p className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
                     <Lock className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
@@ -413,7 +411,7 @@ function AgencyPlanDrawerContent({
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g., Pahalgam Meadows & Betaab Valley Circuit"
                   maxLength={200}
-                  className="min-h-10 w-full rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+                  className="min-h-11 w-full rounded-lg border border-line bg-input px-3 py-2 text-base text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none sm:min-h-10 sm:text-sm"
                 />
               </div>
             </div>
@@ -431,7 +429,7 @@ function AgencyPlanDrawerContent({
                   max={30}
                   value={days}
                   onChange={(e) => handleDaysChange(Number(e.target.value) || 5)}
-                  className="min-h-10 w-full rounded-lg border border-line bg-input px-3 py-2 font-mono text-sm tabular-nums text-ink focus:border-accent focus:outline-none"
+                  className="min-h-11 w-full rounded-lg border border-line bg-input px-3 py-2 font-mono text-base tabular-nums text-ink focus:border-accent focus:outline-none sm:min-h-10 sm:text-sm"
                 />
                 <p className="font-mono text-[11px] tabular-nums text-ink-muted">
                   Auto: {days}D / {days - 1}N
@@ -445,12 +443,12 @@ function AgencyPlanDrawerContent({
                 <input
                   id="plan-price"
                   type="number"
-                  min={1000}
-                  step="100"
+                  min={1}
+                  step="0.01"
                   value={basePrice}
                   onChange={(e) => setBasePrice(e.target.value)}
                   placeholder="32500"
-                  className="min-h-10 w-full rounded-lg border border-line bg-input px-3 py-2 font-mono text-sm tabular-nums text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+                  className="min-h-11 w-full rounded-lg border border-line bg-input px-3 py-2 font-mono text-base tabular-nums text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none sm:min-h-10 sm:text-sm"
                 />
               </div>
 
@@ -458,16 +456,14 @@ function AgencyPlanDrawerContent({
                 <label htmlFor="plan-food" className="block text-xs font-medium text-ink-secondary">
                   Meal option
                 </label>
-                <select
+                <AppSelect
                   id="plan-food"
+                  ariaLabel="Meal option"
+                  sheetTitle="Meal option"
                   value={foodOptions}
-                  onChange={(e) => setFoodOptions(e.target.value as FoodOption)}
-                  className="min-h-10 w-full rounded-lg border border-line bg-input px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
-                >
-                  <option value="BOTH">Veg &amp; Non-Veg</option>
-                  <option value="VEG">Pure Veg</option>
-                  <option value="NON_VEG">Non-Veg</option>
-                </select>
+                  onChange={(val) => setFoodOptions(val as FoodOption)}
+                  options={PLAN_FOOD_OPTIONS}
+                />
               </div>
 
               <div className="space-y-1.5">
@@ -478,11 +474,11 @@ function AgencyPlanDrawerContent({
                   id="plan-surcharge"
                   type="number"
                   min={0}
-                  step="100"
+                  step="0.01"
                   disabled={foodOptions === "VEG"}
                   value={foodOptions === "VEG" ? "0" : nonVegSurcharge}
                   onChange={(e) => setNonVegSurcharge(e.target.value)}
-                  className="min-h-10 w-full rounded-lg border border-line bg-input px-3 py-2 font-mono text-sm tabular-nums text-ink focus:border-accent focus:outline-none disabled:opacity-50"
+                  className="min-h-11 w-full rounded-lg border border-line bg-input px-3 py-2 font-mono text-base tabular-nums text-ink focus:border-accent focus:outline-none disabled:opacity-50 sm:min-h-10 sm:text-sm"
                 />
               </div>
             </div>
@@ -645,7 +641,7 @@ function AgencyPlanDrawerContent({
           </div>
 
           {/* Sticky Footer */}
-          <div className="flex items-center justify-end gap-2.5 border-t border-line bg-card px-6 py-4">
+          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-line bg-card px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 md:pb-4">
             <button
               type="button"
               onClick={onClose}

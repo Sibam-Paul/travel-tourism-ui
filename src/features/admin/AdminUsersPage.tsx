@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
+import { softRefresh } from "@/lib/sync";
 import { useAuth } from "@/context/AuthContext";
 import { Portal } from "@/components/Portal";
 import type {
@@ -106,13 +107,6 @@ export function AdminUsersPage() {
     },
   });
 
-  const invalidateUserQueries = () => {
-    queryClient.invalidateQueries({ queryKey: ["admin-users"] });
-    queryClient.invalidateQueries({ queryKey: ["admin-users-summary"] });
-    queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
-    queryClient.invalidateQueries({ queryKey: ["admin-agencies"] });
-  };
-
   const revokeMutation = useMutation({
     mutationFn: async ({ userId, mode }: { userId: number; mode: RevokeMode }) => {
       const res = await api.post<{ detail: string; user: AdminUserRecord }>(
@@ -124,7 +118,7 @@ export function AdminUsersPage() {
     onSuccess: (res) => {
       setOpenMenuKey(null);
       setBanner({ type: "ok", text: res.detail });
-      invalidateUserQueries();
+      void softRefresh(queryClient, "ADMIN_USER_MUTATION");
     },
     onError: (err) => {
       setOpenMenuKey(null);
@@ -143,7 +137,7 @@ export function AdminUsersPage() {
     onSuccess: (res) => {
       setRoleTarget(null);
       setBanner({ type: "ok", text: res.detail });
-      invalidateUserQueries();
+      void softRefresh(queryClient, "ADMIN_USER_MUTATION");
     },
     onError: (err) => {
       setRoleTarget(null);
@@ -164,7 +158,7 @@ export function AdminUsersPage() {
       setNewPassword("");
       setCopiedPwd(false);
       setBanner({ type: "ok", text: res.detail });
-      invalidateUserQueries();
+      void softRefresh(queryClient, "ADMIN_USER_MUTATION");
     },
     onError: (err) => {
       setBanner({ type: "err", text: extractApiError(err, "Failed to reset password.") });
@@ -486,7 +480,7 @@ export function AdminUsersPage() {
         <div
           role="tablist"
           aria-label="Filter user directory"
-          className="flex w-full gap-1 overflow-x-auto rounded-lg border border-line bg-well p-1 sm:inline-flex sm:w-auto"
+          className="scroll-rail-fade flex w-full snap-x gap-1 overflow-x-auto rounded-lg border border-line bg-well p-1 pr-6 sm:inline-flex sm:w-auto sm:pr-1"
         >
           {(
             [

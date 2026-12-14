@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pause, Pencil, Play, Plus } from "lucide-react";
 import { api, extractApiError } from "@/lib/api";
 import { formatINR } from "@/lib/formatters";
+import { softRefresh } from "@/lib/sync";
 import { FoodBadge } from "@/components/FoodBadge";
 import { AgencyPlanDrawer } from "@/features/agency/AgencyPlanDrawer";
 import type { TourPackage } from "@/types";
@@ -31,14 +32,10 @@ export function AgencyPlansSection() {
       const res = await api.patch<TourPackage>(`/agency/packages/${planId}/toggle/`, {});
       return res.data;
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       setToggleError("");
       setTogglingId(null);
-      queryClient.invalidateQueries({ queryKey: ["agency-my-packages"] });
-      queryClient.invalidateQueries({ queryKey: ["agency-dashboard"] });
-      queryClient.invalidateQueries({ queryKey: ["destinations"] });
-      queryClient.invalidateQueries({ queryKey: ["destination-packages"] });
-      queryClient.invalidateQueries({ queryKey: ["packages"] });
+      await softRefresh(queryClient, "CATALOG_MUTATION");
     },
     onError: (err) => {
       setTogglingId(null);

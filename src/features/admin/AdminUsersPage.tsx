@@ -486,7 +486,7 @@ export function AdminUsersPage() {
         <div
           role="tablist"
           aria-label="Filter user directory"
-          className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg border border-line bg-well p-1"
+          className="flex w-full gap-1 overflow-x-auto rounded-lg border border-line bg-well p-1 sm:inline-flex sm:w-auto"
         >
           {(
             [

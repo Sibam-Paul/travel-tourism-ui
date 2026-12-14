@@ -16,12 +16,13 @@ import {
 import { api, extractApiError } from "@/lib/api";
 import { resolveDestinationImage } from "@/lib/destinationImages";
 import { formatINR } from "@/lib/formatters";
+import { softRefresh } from "@/lib/sync";
 import { FoodBadge } from "@/components/FoodBadge";
+import { Portal } from "@/components/Portal";
 import {
   PaymentDetailsFields,
   type PaymentDetailsDraft,
 } from "@/components/PaymentDetailsFields";
-import { Portal } from "@/components/Portal";
 import type {
   AdminCatalogSummaryResponse,
   CatalogPublishResponse,
@@ -54,10 +55,10 @@ interface DraftItineraryRow {
 type CatalogTab = "PACKAGES" | "DESTINATIONS" | "AGENCIES";
 
 const INPUT_CLS =
-  "min-h-10 w-full rounded-lg border border-control bg-input px-3 py-2 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 focus:border-accent focus:outline-none";
+  "min-h-11 w-full rounded-lg border border-control bg-input px-3 py-2 text-base text-ink placeholder:text-ink-muted transition-colors duration-150 focus:border-accent focus:outline-none sm:min-h-10 sm:text-sm";
 
 const SELECT_CLS =
-  "min-h-10 w-full rounded-lg border border-control bg-input py-2 pl-3 pr-9 text-sm text-ink transition-colors duration-150 focus:border-accent focus:outline-none";
+  "min-h-11 w-full rounded-lg border border-control bg-input py-2 pl-3 pr-9 text-base text-ink transition-colors duration-150 focus:border-accent focus:outline-none sm:min-h-10 sm:text-sm";
 
 const LABEL_CLS = "block text-xs font-medium text-ink-secondary";
 
@@ -122,8 +123,7 @@ export function AdminCatalogPage() {
   const [agencyPhone, setAgencyPhone] = useState("");
   const [agencyYears, setAgencyYears] = useState("4");
   const [agencyPassword, setAgencyPassword] = useState("");
-  const [agencyPaymentDraft, setAgencyPaymentDraft] =
-    useState<PaymentDetailsDraft>(EMPTY_PAYMENT_DRAFT);
+  const [agencyPayment, setAgencyPayment] = useState<PaymentDetailsDraft>(EMPTY_PAYMENT_DRAFT);
 
   // Package & Itinerary fields
   const [pkgTitle, setPkgTitle] = useState("");
@@ -156,6 +156,7 @@ export function AdminCatalogPage() {
 
   const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: ["admin-catalog-summary"],
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       const res = await api.get<AdminCatalogSummaryResponse>("/admin/catalog/summary/");
       return res.data;
@@ -166,7 +167,6 @@ export function AdminCatalogPage() {
   const agencies = useMemo(() => data?.agencies ?? [], [data?.agencies]);
   const packages = useMemo(() => data?.packages ?? [], [data?.packages]);
 
-  // Same-(agency, destination) occupied months lock
   const occupiedMonthsMap = useMemo(() => {
     const map = new Map<string, string>();
     if (
@@ -211,15 +211,6 @@ export function AdminCatalogPage() {
     );
   }, [agencies, agencySearch]);
 
-  const invalidateAll = () => {
-    queryClient.invalidateQueries({ queryKey: ["admin-catalog-summary"] });
-    queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
-    queryClient.invalidateQueries({ queryKey: ["admin-users"] });
-    queryClient.invalidateQueries({ queryKey: ["destinations"] });
-    queryClient.invalidateQueries({ queryKey: ["destination-packages"] });
-    queryClient.invalidateQueries({ queryKey: ["packages"] });
-  };
-
   const resetComposer = () => {
     setDestMode(destinations.length > 0 ? "EXISTING" : "NEW");
     setSelectedDestId(null);
@@ -239,7 +230,7 @@ export function AdminCatalogPage() {
     setAgencyPhone("");
     setAgencyYears("4");
     setAgencyPassword("");
-    setAgencyPaymentDraft(EMPTY_PAYMENT_DRAFT);
+    setAgencyPayment(EMPTY_PAYMENT_DRAFT);
 
     setPkgTitle("");
     setPkgDays(5);
@@ -317,13 +308,12 @@ export function AdminCatalogPage() {
               phone: agencyPhone.trim(),
               years_operating: Number(agencyYears) || 1,
               password: agencyPassword.trim() || undefined,
-              preferred_payment_provider: agencyPaymentDraft.preferred_payment_provider,
-              gpay_phone: agencyPaymentDraft.gpay_phone.trim() || agencyPhone.trim(),
-              upi_id: agencyPaymentDraft.upi_id.trim(),
-              upi_display_name:
-                agencyPaymentDraft.upi_display_name.trim() || agencyName.trim(),
-              razorpay_account_id: agencyPaymentDraft.razorpay_account_id.trim(),
-              razorpay_key_id: agencyPaymentDraft.razorpay_key_id.trim(),
+              preferred_payment_provider: agencyPayment.preferred_payment_provider,
+              gpay_phone: agencyPayment.gpay_phone.trim() || agencyPhone.trim(),
+              upi_id: agencyPayment.upi_id.trim(),
+              upi_display_name: agencyPayment.upi_display_name.trim() || agencyName.trim(),
+              razorpay_account_id: agencyPayment.razorpay_account_id.trim(),
+              razorpay_key_id: agencyPayment.razorpay_key_id.trim(),
             };
 
       const packagePayload = {
@@ -359,7 +349,7 @@ export function AdminCatalogPage() {
       });
       return res.data;
     },
-    onSuccess: (res) => {
+    onSuccess: async (res) => {
       setBanner({ type: "ok", text: res.detail });
       if (res.generated_credentials) {
         setInviteModal({
@@ -372,7 +362,7 @@ export function AdminCatalogPage() {
       }
       resetComposer();
       setShowComposer(false);
-      invalidateAll();
+      await softRefresh(queryClient, "CATALOG_MUTATION");
     },
     onError: (err) => {
       setBanner({ type: "err", text: extractApiError(err, "Could not publish listing.") });
@@ -383,9 +373,9 @@ export function AdminCatalogPage() {
     mutationFn: async (pkgId: number) => {
       await api.patch(`/admin/packages/${pkgId}/toggle/`);
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       setBanner(null);
-      invalidateAll();
+      await softRefresh(queryClient, "CATALOG_MUTATION");
     },
     onError: (err) => {
       setBanner({ type: "err", text: extractApiError(err, "Could not update plan status.") });
@@ -396,7 +386,9 @@ export function AdminCatalogPage() {
     mutationFn: async (destId: number) => {
       await api.patch(`/admin/destinations/${destId}/toggle/`);
     },
-    onSuccess: invalidateAll,
+    onSuccess: async () => {
+      await softRefresh(queryClient, "CATALOG_MUTATION");
+    },
   });
 
   const handlePublishSubmit = (e: FormEvent) => {
@@ -404,17 +396,11 @@ export function AdminCatalogPage() {
     setBanner(null);
 
     if (destMode === "EXISTING" && !selectedDestId) {
-      setBanner({
-        type: "err",
-        text: "Select an existing destination or switch to Create new.",
-      });
+      setBanner({ type: "err", text: "Select an existing destination or switch to Create new." });
       return;
     }
     if (agencyMode === "EXISTING" && !selectedAgencyId) {
-      setBanner({
-        type: "err",
-        text: "Select an existing agency or switch to Register new.",
-      });
+      setBanner({ type: "err", text: "Select an existing agency or switch to Register new." });
       return;
     }
     if (effectivePkgMonths.length === 0) {
@@ -516,22 +502,22 @@ export function AdminCatalogPage() {
     }`;
 
   return (
-    <div className="animate-editorial-enter space-y-8">
+    <div className="animate-editorial-enter space-y-6 pb-24 sm:space-y-8 md:pb-8">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h1 className="font-display text-3xl font-normal tracking-tight text-ink sm:text-4xl">
             Catalog &amp; Onboarding
           </h1>
-          <p className="mt-1.5 text-sm text-ink-secondary">
+          <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
             Publish destinations, agency accounts, and seasonal itineraries.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
           <button
             type="button"
             onClick={() => refetch()}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-control bg-card px-3.5 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-control bg-card px-3.5 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle sm:min-h-10"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 text-ink-muted ${isFetching ? "animate-spin" : ""}`}
@@ -547,19 +533,18 @@ export function AdminCatalogPage() {
               if (!showComposer) resetComposer();
               setShowComposer((open) => !open);
             }}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover sm:min-h-10"
           >
             {showComposer ? (
               <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             ) : (
               <Plus className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             )}
-            <span>{showComposer ? "Close composer" : "Publish listing"}</span>
+            <span>{showComposer ? "Close" : "Publish listing"}</span>
           </button>
         </div>
       </header>
 
-      {/* Feedback Banner */}
       {banner && (
         <div
           role={banner.type === "err" ? "alert" : "status"}
@@ -579,7 +564,7 @@ export function AdminCatalogPage() {
             type="button"
             onClick={() => setBanner(null)}
             aria-label="Dismiss notification"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
           >
             <X className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
           </button>
@@ -590,9 +575,9 @@ export function AdminCatalogPage() {
       {showComposer && (
         <form
           onSubmit={handlePublishSubmit}
-          className="overflow-hidden rounded-2xl border border-line bg-card divide-y divide-line"
+          className="animate-sheet-fade divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card"
         >
-          <div className="px-6 py-5">
+          <div className="px-4 py-4 sm:px-6 sm:py-5">
             <h2 className="font-display text-2xl font-normal tracking-tight text-ink">
               Listing Composer
             </h2>
@@ -603,11 +588,10 @@ export function AdminCatalogPage() {
           </div>
 
           {/* 1. DESTINATION */}
-          <section className="space-y-4 p-6">
+          <section className="space-y-4 p-4 sm:p-6">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <h3 className="text-sm font-medium text-ink">1. Destination</h3>
-
-              <div className="inline-flex rounded-lg border border-line bg-well p-1">
+              <div className="inline-flex self-start rounded-lg border border-line bg-well p-1 sm:self-auto">
                 <button
                   type="button"
                   onClick={() => setDestMode("EXISTING")}
@@ -726,7 +710,7 @@ export function AdminCatalogPage() {
                 <div>
                   <label className={LABEL_CLS}>Cover photo</label>
                   <div className="mt-1.5 flex items-center gap-2.5">
-                    <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-control bg-card px-3 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle">
+                    <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-control bg-card px-3 text-xs font-medium text-ink hover:bg-subtle">
                       <ImagePlus className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
                       {uploadingDestImg ? "Uploading..." : "Upload image"}
                       <input
@@ -758,11 +742,10 @@ export function AdminCatalogPage() {
           </section>
 
           {/* 2. TRAVEL AGENCY */}
-          <section className="space-y-4 p-6">
+          <section className="space-y-4 p-4 sm:p-6">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <h3 className="text-sm font-medium text-ink">2. Travel Agency Operator</h3>
-
-              <div className="inline-flex rounded-lg border border-line bg-well p-1">
+              <div className="inline-flex self-start rounded-lg border border-line bg-well p-1 sm:self-auto">
                 <button
                   type="button"
                   onClick={() => setAgencyMode("EXISTING")}
@@ -811,7 +794,7 @@ export function AdminCatalogPage() {
                             : "border-line bg-subtle/60 hover:border-control hover:bg-card"
                         }`}
                       >
-                        <span className="text-sm font-medium text-ink">{ag.name}</span>
+                        <span className="truncate text-sm font-medium text-ink">{ag.name}</span>
                         <span className="truncate font-mono text-xs text-ink-muted">
                           {ag.contact_email}
                         </span>
@@ -885,12 +868,11 @@ export function AdminCatalogPage() {
                   </div>
                 </div>
 
-                {/* Agency Payment & Payout Information */}
                 <div className="rounded-xl border border-line bg-subtle/40 p-4">
                   <PaymentDetailsFields
-                    idPrefix="admin-agency"
-                    value={agencyPaymentDraft}
-                    onChange={setAgencyPaymentDraft}
+                    idPrefix="admin-onboard"
+                    value={agencyPayment}
+                    onChange={setAgencyPayment}
                     fallbackPhone={agencyPhone.trim() || undefined}
                     fallbackName={agencyName.trim() || undefined}
                   />
@@ -900,7 +882,7 @@ export function AdminCatalogPage() {
           </section>
 
           {/* 3. PLAN PRICING & TIMELINE */}
-          <section className="space-y-5 p-6">
+          <section className="space-y-5 p-4 sm:p-6">
             <h3 className="text-sm font-medium text-ink">3. Plan Details &amp; Departure Months</h3>
 
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -944,8 +926,8 @@ export function AdminCatalogPage() {
                 <input
                   type="number"
                   required
-                  min={1000}
-                  step="100"
+                  min={1}
+                  step="0.01"
                   value={pkgBasePrice}
                   onChange={(e) => setPkgBasePrice(e.target.value)}
                   className={`${INPUT_CLS} mt-1.5 font-mono tabular-nums`}
@@ -970,7 +952,7 @@ export function AdminCatalogPage() {
                 <input
                   type="number"
                   min={0}
-                  step="100"
+                  step="0.01"
                   disabled={pkgFood === "VEG"}
                   value={pkgFood === "VEG" ? "0" : pkgNonVegSurcharge}
                   onChange={(e) => setPkgNonVegSurcharge(e.target.value)}
@@ -981,7 +963,7 @@ export function AdminCatalogPage() {
               <div>
                 <label className={LABEL_CLS}>Plan photo (optional)</label>
                 <div className="mt-1.5 flex items-center gap-2.5">
-                  <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-control bg-card px-3 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle">
+                  <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-control bg-card px-3 text-xs font-medium text-ink hover:bg-subtle">
                     <ImagePlus className="h-4 w-4 text-ink-muted" strokeWidth={1.5} />
                     {uploadingPkgImg ? "Uploading..." : "Upload photo"}
                     <input
@@ -1000,10 +982,8 @@ export function AdminCatalogPage() {
               </div>
             </div>
 
-            {/* Departure Months & Same-Destination Lock */}
             <div className="space-y-2.5">
               <label className={LABEL_CLS}>Available departure months *</label>
-
               {occupiedMonthsMap.size > 0 && selectedAgencyObj && selectedDestObj && (
                 <div className="flex items-start gap-2 rounded-lg border border-amber-700/20 bg-amber-50/75 px-3 py-2 text-xs text-amber-900 dark:border-amber-400/20 dark:bg-[#2A2316] dark:text-amber-200">
                   <Calendar className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
@@ -1015,7 +995,7 @@ export function AdminCatalogPage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap gap-1.5">
+              <div className="grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap">
                 {MONTHS.map((m) => {
                   const occupiedBy = occupiedMonthsMap.get(m);
                   const active = effectivePkgMonths.includes(m);
@@ -1026,7 +1006,7 @@ export function AdminCatalogPage() {
                       disabled={Boolean(occupiedBy)}
                       title={occupiedBy ? `Occupied by "${occupiedBy}"` : m}
                       onClick={() => toggleMonth(m)}
-                      className={`min-h-8 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
+                      className={`min-h-9 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
                         occupiedBy
                           ? "cursor-not-allowed border-line bg-canvas text-ink-muted line-through opacity-50"
                           : active
@@ -1059,9 +1039,7 @@ export function AdminCatalogPage() {
                   rows={3}
                   value={pkgHighlights}
                   onChange={(e) => setPkgHighlights(e.target.value)}
-                  placeholder={
-                    "Guided Dzukou Valley trek\nKisama Heritage Village & War Cemetery\nILP permit assistance"
-                  }
+                  placeholder={"Guided Dzukou Valley trek\nKisama Heritage Village"}
                   className={`${INPUT_CLS} mt-1.5`}
                 />
               </div>
@@ -1069,10 +1047,10 @@ export function AdminCatalogPage() {
           </section>
 
           {/* 4. ITINERARY DAYS */}
-          <section className="space-y-3 p-6">
+          <section className="space-y-3 p-4 sm:p-6">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-medium text-ink">
-                4. Day-by-Day Itinerary (
+                4. Itinerary (
                 <span className="font-mono tabular-nums">
                   {itinerary.length}D / {pkgNights}N
                 </span>
@@ -1081,7 +1059,7 @@ export function AdminCatalogPage() {
               <button
                 type="button"
                 onClick={addItineraryRow}
-                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-control bg-card px-2.5 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-control bg-card px-2.5 text-xs font-medium text-ink hover:bg-subtle"
               >
                 <Plus className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.5} />
                 <span>Add day</span>
@@ -1143,7 +1121,7 @@ export function AdminCatalogPage() {
                         type="button"
                         onClick={() => removeItineraryRow(idx)}
                         aria-label={`Remove day ${idx + 1}`}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-red-600"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted hover:bg-subtle hover:text-red-600"
                       >
                         <Trash2 className="h-4 w-4" strokeWidth={1.5} />
                       </button>
@@ -1154,18 +1132,18 @@ export function AdminCatalogPage() {
             </div>
           </section>
 
-          <div className="flex flex-col-reverse gap-2 bg-subtle/40 px-6 py-4 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-2 bg-subtle/40 px-4 py-4 sm:flex-row sm:justify-end sm:px-6">
             <button
               type="button"
               onClick={() => setShowComposer(false)}
-              className="min-h-10 rounded-lg border border-control bg-card px-4 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
+              className="min-h-11 rounded-lg border border-control bg-card px-4 text-xs font-medium text-ink hover:bg-subtle sm:min-h-10"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={publishMutation.isPending}
-              className="min-h-10 rounded-lg bg-accent px-5 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60"
+              className="min-h-11 rounded-lg bg-accent px-5 text-xs font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60 sm:min-h-10"
             >
               {publishMutation.isPending ? "Publishing..." : "Publish listing"}
             </button>
@@ -1178,7 +1156,7 @@ export function AdminCatalogPage() {
         <div
           role="tablist"
           aria-label="Catalog views"
-          className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg border border-line bg-well p-1"
+          className="scroll-rail-fade flex w-full snap-x gap-1 overflow-x-auto rounded-lg border border-line bg-well p-1 pr-6 sm:inline-flex sm:w-auto sm:pr-1"
         >
           {(
             [
@@ -1193,7 +1171,7 @@ export function AdminCatalogPage() {
               role="tab"
               aria-selected={activeTab === key}
               onClick={() => setActiveTab(key)}
-              className={`min-h-9 shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-150 ${
+              className={`min-h-9 shrink-0 snap-start rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-150 ${
                 activeTab === key
                   ? "bg-elevated text-ink ring-1 ring-line"
                   : "text-ink-secondary hover:text-ink"
@@ -1217,7 +1195,7 @@ export function AdminCatalogPage() {
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search catalog"
             placeholder="Search plans, places, agencies"
-            className="min-h-10 w-full rounded-lg border border-line bg-input py-2 pl-9 pr-3 text-xs text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-control focus:border-accent focus:outline-none"
+            className="min-h-11 w-full rounded-lg border border-line bg-input py-2 pl-9 pr-3 text-base text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none sm:min-h-10 sm:text-xs"
           />
         </div>
       </div>
@@ -1231,7 +1209,7 @@ export function AdminCatalogPage() {
         </div>
       )}
 
-      {/* DIRECTORY LEDGER */}
+      {/* DIRECTORY LEDGER (Mobile Cards + Desktop Tables across ALL 3 Tabs) */}
       <div className="overflow-hidden rounded-2xl border border-line bg-card">
         {isLoading ? (
           <div className="space-y-3 p-5">
@@ -1248,16 +1226,16 @@ export function AdminCatalogPage() {
                 {filteredPackages.map((p) => (
                   <div key={p.id} className="space-y-2 p-4">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-medium text-ink">{p.title}</p>
-                        <p className="text-xs text-ink-muted">
+                      <div className="min-w-0">
+                        <p className="break-words text-sm font-medium text-ink">{p.title}</p>
+                        <p className="truncate text-xs text-ink-muted">
                           {p.destination_name} · {p.agency.name}
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => togglePackageMutation.mutate(p.id)}
-                        className={`min-h-8 shrink-0 rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
+                        className={`min-h-8 shrink-0 rounded-md px-2.5 py-1 text-xs font-medium ${
                           p.is_active
                             ? "border border-emerald-700/20 bg-emerald-50/75 text-emerald-800 dark:border-emerald-400/20 dark:bg-[#192821] dark:text-emerald-300"
                             : "border border-line bg-subtle text-ink-muted"
@@ -1326,7 +1304,7 @@ export function AdminCatalogPage() {
                           <button
                             type="button"
                             onClick={() => togglePackageMutation.mutate(p.id)}
-                            className={`min-h-8 rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
+                            className={`min-h-8 rounded-md px-2.5 py-1 text-xs font-medium ${
                               p.is_active
                                 ? "border border-emerald-700/20 bg-emerald-50/75 text-emerald-800 dark:border-emerald-400/20 dark:bg-[#192821] dark:text-emerald-300"
                                 : "border border-line bg-subtle text-ink-muted"
@@ -1343,135 +1321,214 @@ export function AdminCatalogPage() {
             </>
           )
         ) : activeTab === "DESTINATIONS" ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-line bg-subtle/60 text-xs font-medium text-ink-secondary">
-                <tr>
-                  <th className="px-5 py-3">Destination</th>
-                  <th className="px-4 py-3">Best season</th>
-                  <th className="px-4 py-3">Inventory</th>
-                  <th className="px-4 py-3 text-right">Lowest rate</th>
-                  <th className="px-5 py-3 text-right">Visibility</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {filteredDestinations.map((d) => (
-                  <tr key={d.id} className="transition-colors duration-150 hover:bg-subtle/60">
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={resolveDestinationImage(d)}
-                          alt={d.name}
-                          className="h-10 w-14 shrink-0 rounded-lg bg-subtle object-cover"
-                          loading="lazy"
-                        />
-                        <div>
-                          <p className="font-medium text-ink">{d.name}</p>
-                          <p className="text-xs text-ink-muted">{d.state}</p>
-                        </div>
+          <>
+            <div className="divide-y divide-line lg:hidden">
+              {filteredDestinations.map((d) => (
+                <div key={d.id} className="space-y-2.5 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <img
+                        src={resolveDestinationImage(d)}
+                        alt={d.name}
+                        className="h-11 w-14 shrink-0 rounded-lg bg-subtle object-cover"
+                        loading="lazy"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-ink">{d.name}</p>
+                        <p className="truncate text-xs text-ink-muted">{d.state}</p>
                       </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-xs text-ink-secondary">{d.best_season}</td>
-                    <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-ink">
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleDestMutation.mutate(d.id)}
+                      className={`min-h-8 shrink-0 rounded-md px-2.5 py-1 text-xs font-medium ${
+                        d.is_active
+                          ? "border border-emerald-700/20 bg-emerald-50/75 text-emerald-800 dark:border-emerald-400/20 dark:bg-[#192821] dark:text-emerald-300"
+                          : "border border-line bg-subtle text-ink-muted"
+                      }`}
+                    >
+                      {d.is_active ? "Active" : "Hidden"}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-mono tabular-nums text-ink-secondary">
                       {d.agency_count} agencies · {d.package_count ?? d.agency_count} plans
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono text-xs font-medium tabular-nums text-ink">
+                    </span>
+                    <span className="font-mono font-medium tabular-nums text-ink">
                       {d.min_price ? formatINR(d.min_price) : "No plans"}
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => toggleDestMutation.mutate(d.id)}
-                        className={`min-h-8 rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
-                          d.is_active
-                            ? "border border-emerald-700/20 bg-emerald-50/75 text-emerald-800 dark:border-emerald-400/20 dark:bg-[#192821] dark:text-emerald-300"
-                            : "border border-line bg-subtle text-ink-muted"
-                        }`}
-                      >
-                        {d.is_active ? "Active" : "Hidden"}
-                      </button>
-                    </td>
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden overflow-x-auto lg:block">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-line bg-subtle/60 text-xs font-medium text-ink-secondary">
+                  <tr>
+                    <th className="px-5 py-3">Destination</th>
+                    <th className="px-4 py-3">Best season</th>
+                    <th className="px-4 py-3">Inventory</th>
+                    <th className="px-4 py-3 text-right">Lowest rate</th>
+                    <th className="px-5 py-3 text-right">Visibility</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {filteredDestinations.map((d) => (
+                    <tr key={d.id} className="transition-colors duration-150 hover:bg-subtle/60">
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={resolveDestinationImage(d)}
+                            alt={d.name}
+                            className="h-10 w-14 shrink-0 rounded-lg bg-subtle object-cover"
+                            loading="lazy"
+                          />
+                          <div>
+                            <p className="font-medium text-ink">{d.name}</p>
+                            <p className="text-xs text-ink-muted">{d.state}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-ink-secondary">{d.best_season}</td>
+                      <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-ink">
+                        {d.agency_count} agencies · {d.package_count ?? d.agency_count} plans
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-mono text-xs font-medium tabular-nums text-ink">
+                        {d.min_price ? formatINR(d.min_price) : "No plans"}
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => toggleDestMutation.mutate(d.id)}
+                          className={`min-h-8 rounded-md px-2.5 py-1 text-xs font-medium ${
+                            d.is_active
+                              ? "border border-emerald-700/20 bg-emerald-50/75 text-emerald-800 dark:border-emerald-400/20 dark:bg-[#192821] dark:text-emerald-300"
+                              : "border border-line bg-subtle text-ink-muted"
+                          }`}
+                        >
+                          {d.is_active ? "Active" : "Hidden"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-line bg-subtle/60 text-xs font-medium text-ink-secondary">
-                <tr>
-                  <th className="px-5 py-3">Agency</th>
-                  <th className="px-4 py-3">Login &amp; phone</th>
-                  <th className="px-4 py-3">Payment / GPay</th>
-                  <th className="px-4 py-3">Experience</th>
-                  <th className="px-4 py-3 text-right">Plans</th>
-                  <th className="px-5 py-3 text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {filteredAgencies.map((a) => (
-                  <tr key={a.id} className="transition-colors duration-150 hover:bg-subtle/60">
-                    <td className="px-5 py-3.5 font-medium text-ink">{a.name}</td>
-                    <td className="px-4 py-3.5">
-                      <p className="font-mono text-xs text-ink-secondary">{a.contact_email}</p>
+          <>
+            <div className="divide-y divide-line lg:hidden">
+              {filteredAgencies.map((a) => (
+                <div key={a.id} className="space-y-2 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-ink">{a.name}</p>
+                      <p className="break-all font-mono text-xs text-ink-muted">
+                        {a.contact_email}
+                      </p>
                       <p className="font-mono text-xs tabular-nums text-ink-muted">{a.phone}</p>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      {a.upi_id ? (
-                        <>
-                          <p className="font-mono text-xs text-ink">{a.upi_id}</p>
-                          <p className="font-mono text-[11px] tabular-nums text-ink-muted">
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${
+                        a.is_active
+                          ? "border border-emerald-700/20 bg-emerald-50/75 text-emerald-800 dark:border-emerald-400/20 dark:bg-[#192821] dark:text-emerald-300"
+                          : "border border-line bg-subtle text-ink-muted"
+                      }`}
+                    >
+                      {a.is_active ? "Active" : "Paused"}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
+                    <span className="break-all font-mono">
+                      {a.upi_id ? `UPI: ${a.upi_id}` : `GPay: ${a.effective_gpay_phone || a.phone}`}
+                    </span>
+                    <span className="font-mono tabular-nums">
+                      {a.packages_count ?? 0} plans · {a.years_operating ?? 1} yrs
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden overflow-x-auto lg:block">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-line bg-subtle/60 text-xs font-medium text-ink-secondary">
+                  <tr>
+                    <th className="px-5 py-3">Agency</th>
+                    <th className="px-4 py-3">Login &amp; phone</th>
+                    <th className="px-4 py-3">Payment / GPay</th>
+                    <th className="px-4 py-3">Experience</th>
+                    <th className="px-4 py-3 text-right">Plans</th>
+                    <th className="px-5 py-3 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {filteredAgencies.map((a) => (
+                    <tr key={a.id} className="transition-colors duration-150 hover:bg-subtle/60">
+                      <td className="px-5 py-3.5 font-medium text-ink">{a.name}</td>
+                      <td className="px-4 py-3.5">
+                        <p className="font-mono text-xs text-ink-secondary">{a.contact_email}</p>
+                        <p className="font-mono text-xs tabular-nums text-ink-muted">{a.phone}</p>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        {a.upi_id ? (
+                          <>
+                            <p className="font-mono text-xs text-ink">{a.upi_id}</p>
+                            <p className="font-mono text-[11px] tabular-nums text-ink-muted">
+                              GPay: {a.effective_gpay_phone || a.phone}
+                            </p>
+                          </>
+                        ) : (
+                          <p className="font-mono text-xs tabular-nums text-ink-muted">
                             GPay: {a.effective_gpay_phone || a.phone}
                           </p>
-                        </>
-                      ) : (
-                        <p className="font-mono text-xs tabular-nums text-ink-muted">
-                          GPay: {a.effective_gpay_phone || a.phone}
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-ink-secondary">
-                      {a.years_operating ?? 1} yrs
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono text-xs font-medium tabular-nums text-ink">
-                      {a.packages_count ?? 0}
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <span
-                        className={`rounded-md px-2.5 py-0.5 text-xs font-medium ${
-                          a.is_active
-                            ? "border border-emerald-700/20 bg-emerald-50/75 text-emerald-800 dark:border-emerald-400/20 dark:bg-[#192821] dark:text-emerald-300"
-                            : "border border-line bg-subtle text-ink-muted"
-                        }`}
-                      >
-                        {a.is_active ? "Active" : "Paused"}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-ink-secondary">
+                        {a.years_operating ?? 1} yrs
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-mono text-xs font-medium tabular-nums text-ink">
+                        {a.packages_count ?? 0}
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <span
+                          className={`rounded-md px-2.5 py-0.5 text-xs font-medium ${
+                            a.is_active
+                              ? "border border-emerald-700/20 bg-emerald-50/75 text-emerald-800 dark:border-emerald-400/20 dark:bg-[#192821] dark:text-emerald-300"
+                              : "border border-line bg-subtle text-ink-muted"
+                          }`}
+                        >
+                          {a.is_active ? "Active" : "Paused"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 
-      {/* ONE-TIME AGENCY CREDENTIALS MODAL */}
+      {/* PORTALED ONE-TIME AGENCY CREDENTIALS MODAL */}
       {inviteModal && (
         <Portal>
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="invite-modal-title"
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
+            className="animate-sheet-fade fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
             onClick={() => setInviteModal(null)}
           >
             <div
-              className="w-full rounded-t-2xl border border-line bg-card p-6 shadow-xl sm:max-w-md sm:rounded-2xl"
+              className="animate-sheet-up w-full rounded-t-2xl border border-line bg-card px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3 shadow-2xl sm:max-w-md sm:rounded-2xl sm:p-6"
               onClick={(e) => e.stopPropagation()}
             >
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-control sm:hidden" />
+
               <div className="flex items-start justify-between border-b border-line pb-4">
-                <div>
+                <div className="min-w-0">
                   <h3
                     id="invite-modal-title"
                     className="font-display text-xl font-normal tracking-tight text-ink"
@@ -1486,7 +1543,7 @@ export function AdminCatalogPage() {
                   type="button"
                   onClick={() => setInviteModal(null)}
                   aria-label="Close credentials modal"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-subtle hover:text-ink"
                 >
                   <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 </button>
@@ -1495,7 +1552,7 @@ export function AdminCatalogPage() {
               <div className="mt-4 space-y-2 rounded-xl bg-subtle p-4 font-mono text-xs">
                 <div className="flex justify-between gap-2">
                   <span className="text-ink-muted">Email</span>
-                  <span className="font-medium text-ink">{inviteModal.email}</span>
+                  <span className="break-all font-medium text-ink">{inviteModal.email}</span>
                 </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-ink-muted">Password</span>
@@ -1517,14 +1574,14 @@ export function AdminCatalogPage() {
                 <button
                   type="button"
                   onClick={() => setInviteModal(null)}
-                  className="min-h-11 rounded-lg border border-control bg-card px-4 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle sm:min-h-10"
+                  className="min-h-11 rounded-lg border border-control bg-card px-4 text-xs font-medium text-ink hover:bg-subtle sm:min-h-10"
                 >
                   Done
                 </button>
                 <button
                   type="button"
                   onClick={copyInviteText}
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover sm:min-h-10"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-medium text-accent-ink hover:bg-accent-hover sm:min-h-10"
                 >
                   {copiedInvite ? (
                     <Check className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />

@@ -351,7 +351,7 @@ function GPayPaymentModalContent({
 
         {/* ANIMATED INSTANT-VERIFIED CONFIRMATION SCREEN */}
         {showSuccessView && justSubmitted ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+          <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto overscroll-contain px-4 py-8 text-center sm:px-6 sm:py-10">
             <div className="relative flex h-20 w-20 items-center justify-center">
               <span
                 className="animate-gpay-ring absolute inset-0 rounded-full bg-emerald-500/30"
@@ -464,7 +464,7 @@ function GPayPaymentModalContent({
             onSubmit={handleSubmit}
             className="flex min-h-0 flex-1 flex-col overflow-hidden"
           >
-            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+            <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
               {/* Money Breakdown Ledger */}
               <div className="space-y-3 rounded-xl border border-line bg-subtle/60 p-4">
                 <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
@@ -1066,7 +1066,7 @@ function GPayPaymentModalContent({
             {/* Sticky Footer */}
             {submittableBalance > 0 && (
               <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-line bg-card px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="font-mono text-[11px] tabular-nums text-ink-muted">
+                <p className="hidden font-mono text-[11px] tabular-nums text-ink-muted sm:block">
                   {!isAmountValid
                     ? "Set a valid amount in Step 1"
                     : !isUtrValid

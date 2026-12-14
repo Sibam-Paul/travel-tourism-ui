@@ -1,37 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, Compass, KeyRound, LogOut, Menu, X } from "lucide-react";
+import { ChevronDown, Compass, KeyRound, LogOut } from "lucide-react";
 import { getHomeRouteForRole, useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
+import { AccountBottomSheet } from "@/components/AccountBottomSheet";
 import { ChangePasswordModal } from "@/components/ChangePasswordModal";
-import { Portal } from "@/components/Portal";
+import { MobileBottomNav, type MobileNavRole } from "@/components/MobileBottomNav";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 export function Navbar() {
   const { user, logout } = useAuth();
+  const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
-  const [menuOpenPath, setMenuOpenPath] = useState<string | null>(null);
+  const [accountSheetOpen, setAccountSheetOpen] = useState(false);
   const [accountOpenPath, setAccountOpenPath] = useState<string | null>(null);
 
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const accountContainerRef = useRef<HTMLDivElement>(null);
   const accountButtonRef = useRef<HTMLButtonElement>(null);
 
-  const mobileMenuOpen = menuOpenPath === location.pathname;
   const accountMenuOpen = accountOpenPath === location.pathname;
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setMenuOpenPath(null);
-        menuButtonRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mobileMenuOpen]);
 
   useEffect(() => {
     if (!accountMenuOpen) return;
@@ -60,7 +49,7 @@ export function Navbar() {
   if (!user) return null;
 
   const handleLogout = async () => {
-    setMenuOpenPath(null);
+    setAccountSheetOpen(false);
     setAccountOpenPath(null);
     await logout();
     navigate("/login", { replace: true });
@@ -87,17 +76,14 @@ export function Navbar() {
         : "text-ink-secondary hover:bg-subtle/60 hover:text-ink"
     }`;
 
-  const mobileLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `flex min-h-11 items-center rounded-lg px-3.5 text-sm font-medium transition-colors duration-150 ${
-      isActive
-        ? "bg-subtle text-ink ring-1 ring-line"
-        : "text-ink-secondary hover:bg-subtle/60 hover:text-ink"
-    }`;
-
   const displayName = user.role === "AGENCY" && user.agency ? user.agency.name : user.full_name;
   const initials = (displayName || user.email || "B").trim().charAt(0).toUpperCase();
   const roleLabel =
-    user.role === "AGENCY" ? "Agency desk" : user.role === "ADMIN" ? "Admin CMS" : "Traveler";
+    user.role === "ADMIN"
+      ? "Platform Admin"
+      : user.role === "AGENCY"
+        ? "Agency Desk"
+        : "Traveler";
 
   return (
     <>
@@ -117,7 +103,7 @@ export function Navbar() {
               </span>
             </Link>
 
-            <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary navigation">
+            <nav className="hidden items-center gap-1 md:flex" aria-label="Primary navigation">
               {navItems.map((item) => (
                 <NavLink key={item.to} to={item.to} className={desktopLinkClass}>
                   {item.label}
@@ -127,7 +113,7 @@ export function Navbar() {
           </div>
 
           {/* Desktop Account Popover */}
-          <div ref={accountContainerRef} className="relative hidden lg:block">
+          <div ref={accountContainerRef} className="relative hidden md:block">
             <button
               ref={accountButtonRef}
               type="button"
@@ -199,116 +185,29 @@ export function Navbar() {
             )}
           </div>
 
-          {/* Mobile & Tablet Actions */}
-          <div className="flex items-center gap-2 lg:hidden">
+          {/* Mobile Quick Theme Toggle (<md; MobileBottomNav + AccountBottomSheet handle nav/account) */}
+          <div className="flex items-center md:hidden">
             <ThemeToggle variant="compact" />
-            <button
-              ref={menuButtonRef}
-              type="button"
-              onClick={() =>
-                setMenuOpenPath((prev) =>
-                  prev === location.pathname ? null : location.pathname
-                )
-              }
-              aria-expanded={mobileMenuOpen}
-              aria-controls="mobile-nav-drawer"
-              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-card text-ink-secondary transition-colors duration-150 hover:border-control hover:bg-subtle hover:text-ink"
-            >
-              {mobileMenuOpen ? (
-                <X className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
-              ) : (
-                <Menu className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
-              )}
-            </button>
           </div>
         </div>
       </header>
 
-      {/* Mobile Slide-Over Drawer */}
-      {mobileMenuOpen && (
-        <Portal>
-          <div
-            className="fixed inset-0 z-50 flex justify-end bg-black/50 lg:hidden"
-            onClick={() => setMenuOpenPath(null)}
-          >
-            <div
-              id="mobile-nav-drawer"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Navigation menu"
-              onClick={(e) => e.stopPropagation()}
-              className="flex h-dvh w-full max-w-xs flex-col justify-between overflow-y-auto border-l border-line bg-card p-5 shadow-2xl"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2 border-b border-line pb-4">
-                  <div className="flex items-center gap-2">
-                    <Compass
-                      className="h-4 w-4 text-accent-link"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
-                    <span className="font-display text-lg font-medium text-ink">BharatYatra</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpenPath(null);
-                      menuButtonRef.current?.focus();
-                    }}
-                    aria-label="Close navigation menu"
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-subtle hover:text-ink"
-                  >
-                    <X className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
-                  </button>
-                </div>
+      <MobileBottomNav
+        role={user.role as MobileNavRole}
+        onOpenAccount={() => setAccountSheetOpen(true)}
+      />
 
-                <div className="mt-4 rounded-xl bg-subtle px-3.5 py-3">
-                  <p className="truncate text-sm font-medium text-ink">{displayName}</p>
-                  <p className="mt-0.5 truncate font-mono text-xs text-ink-muted">{user.email}</p>
-                  <p className="mt-1 text-xs text-ink-secondary">{roleLabel}</p>
-                </div>
-
-                <nav className="mt-5 space-y-1" aria-label="Mobile navigation">
-                  {navItems.map((item) => (
-                    <NavLink key={item.to} to={item.to} className={mobileLinkClass}>
-                      {item.label}
-                    </NavLink>
-                  ))}
-                </nav>
-              </div>
-
-              <div className="mt-6 space-y-3 border-t border-line pt-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-ink-secondary">Theme</span>
-                  <ThemeToggle variant="segmented" showLabels />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpenPath(null);
-                    setPasswordModalOpen(true);
-                  }}
-                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-control bg-card px-3 text-xs font-medium text-ink transition-colors duration-150 hover:bg-subtle"
-                >
-                  <KeyRound className="h-4 w-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
-                  <span>Change password</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-red-700/25 bg-red-50/75 px-3 text-xs font-medium text-red-800 transition-colors duration-150 hover:bg-red-100/80 dark:border-red-400/25 dark:bg-[#291B1A] dark:text-red-300 dark:hover:bg-[#382221]"
-                >
-                  <LogOut className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                  <span>Sign out</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </Portal>
-      )}
+      <AccountBottomSheet
+        open={accountSheetOpen}
+        fullName={displayName}
+        email={user.email}
+        roleLabel={roleLabel}
+        theme={theme}
+        onChangeTheme={setTheme}
+        onChangePassword={() => setPasswordModalOpen(true)}
+        onSignOut={handleLogout}
+        onClose={() => setAccountSheetOpen(false)}
+      />
 
       <ChangePasswordModal open={passwordModalOpen} onClose={() => setPasswordModalOpen(false)} />
     </>

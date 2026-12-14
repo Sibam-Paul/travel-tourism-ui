@@ -216,7 +216,7 @@ export function AgencyPaymentsSection({
         <div
           role="tablist"
           aria-label="Filter incoming payments"
-          className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg border border-line bg-well p-1"
+          className="flex w-full gap-1 overflow-x-auto rounded-lg border border-line bg-well p-1 sm:inline-flex sm:w-auto"
         >
           {tabs.map(([key, label, count]) => (
             <button
@@ -336,17 +336,17 @@ export function AgencyPaymentsSection({
                       </span>
                     </p>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-ink-muted">
-                      <span>
+                    <div className="flex flex-col gap-1 font-mono text-xs tabular-nums text-ink-muted sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
+                      <span className="min-w-0">
                         From:{" "}
-                        <span className="text-ink">
+                        <span className="break-all text-ink">
                           {p.sender_phone}
                           {p.sender_upi_id ? ` (${p.sender_upi_id})` : ""}
                         </span>
                       </span>
-                      <span>
+                      <span className="min-w-0">
                         To:{" "}
-                        <span className="text-ink">
+                        <span className="break-all text-ink">
                           {p.receiver_phone}
                           {p.receiver_upi_id ? ` · ${p.receiver_upi_id}` : ""}
                         </span>

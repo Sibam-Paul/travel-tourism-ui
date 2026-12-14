@@ -218,10 +218,11 @@ export function PaymentReceiptModal({ bookingId, onClose }: PaymentReceiptModalP
               <button
                 type="button"
                 onClick={() => printReceiptPdf(receipt)}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover"
+                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 text-xs font-medium text-accent-ink transition-colors duration-150 hover:bg-accent-hover"
               >
                 <Printer className="h-3.5 w-3.5" strokeWidth={1.5} />
-                <span>Print / Save PDF</span>
+                <span className="sm:hidden">PDF</span>
+                <span className="hidden sm:inline">Print / Save PDF</span>
               </button>
             )}
             <button
@@ -235,7 +236,7 @@ export function PaymentReceiptModal({ bookingId, onClose }: PaymentReceiptModalP
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
           {isLoading ? (
             <div className="space-y-3">
               <div className="h-20 rounded-xl bg-subtle" />

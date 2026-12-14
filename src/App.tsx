@@ -6,6 +6,7 @@ import { AuthProvider, getHomeRouteForRole, useAuth } from "@/context/AuthContex
 import { ThemeProvider } from "@/context/ThemeContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Navbar } from "@/components/Navbar";
+import { SyncIndicator } from "@/components/SyncIndicator";
 import { AuthPage } from "@/features/auth/AuthPage";
 import { ExploreDestinationsPage } from "@/features/tourist/ExploreDestinationsPage";
 import type { UserRole } from "@/types";
@@ -81,7 +82,7 @@ function RoleRoute({ allowedRole, children }: { allowedRole: UserRole; children:
   return (
     <div className="min-h-dvh bg-canvas text-ink">
       <Navbar />
-      <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
+      <main className="mx-auto w-full max-w-7xl px-4 pb-24 pt-6 sm:px-6 md:py-10">
         <Suspense fallback={<RouteFallback />}>{children}</Suspense>
       </main>
     </div>
@@ -111,6 +112,7 @@ export default function App() {
     <ErrorBoundary>
       <ThemeProvider>
         <QueryClientProvider client={queryClient}>
+          <SyncIndicator />
           <AuthProvider>
             <BrowserRouter>
               {serverWaking && (
@@ -169,6 +171,10 @@ export default function App() {
                 />
 
                 {/* Platform Admin CMS */}
+                <Route
+                  path="/admin"
+                  element={<Navigate to="/admin/dashboard" replace />}
+                />
                 <Route
                   path="/admin/dashboard"
                   element={

@@ -62,6 +62,13 @@
 }
 
 @layer base {
+  html,
+  body,
+  #root {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
   html {
     background-color: var(--surface-canvas);
     color: var(--ink-primary);
@@ -73,7 +80,6 @@
     background-color: var(--surface-canvas);
     color: var(--ink-primary);
     font-family: var(--font-sans);
-    overflow-x: clip;
     min-height: 100dvh;
     transition: background-color 180ms var(--ease-editorial), color 180ms var(--ease-editorial);
   }
@@ -145,6 +151,49 @@
   animation: editorial-enter 220ms ease-out;
 }
 
+/* 2px top soft-refresh shimmer bar */
+@keyframes soft-sync-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.animate-soft-sync {
+  animation: soft-sync-slide 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Bottom-sheet spring & backdrop fade */
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-sheet-up {
+  animation: sheet-up 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-sheet-fade {
+  animation: sheet-fade 180ms ease-out;
+}
+
 @keyframes gpay-pop {
   0% {
     opacity: 0;
@@ -194,6 +243,17 @@
   animation: gpay-ring-pulse 750ms ease-out 120ms forwards;
 }
 
+/* Smooth edge-faded horizontal filter rail on mobile */
+.scroll-rail-fade {
+  -webkit-mask-image: linear-gradient(to right, black 88%, transparent 100%);
+  mask-image: linear-gradient(to right, black 88%, transparent 100%);
+  scrollbar-width: none;
+}
+
+.scroll-rail-fade::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -202,5 +262,16 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .animate-editorial-enter,
+  .animate-sheet-up,
+  .animate-sheet-fade,
+  .animate-gpay-pop,
+  .animate-gpay-check,
+  .animate-gpay-ring,
+  .animate-soft-sync {
+    animation: none !important;
+    transition: none !important;
   }
 }
